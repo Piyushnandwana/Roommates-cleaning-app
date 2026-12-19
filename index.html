@@ -729,7 +729,7 @@ function acceptRequest(reqId) {
     a.note = `${req.toPerson} accepted taking this turn from ${req.fromPerson}`;
   }
   state.swapRequests = state.swapRequests.filter(r => r.id !== reqId);
-  audit(`${req.toPerson} accepted ${req.type} request from ${req.fromPerson}`);
+  audit(isManager() && state.currentUser !== req.toPerson ? `Manager accepted ${req.type} request from ${req.fromPerson} for ${req.toPerson}` : `${req.toPerson} accepted ${req.type} request from ${req.fromPerson}`);
   saveState(); render();
   toast(`Accepted! Turns updated.`);
 }
@@ -738,7 +738,7 @@ function declineRequest(reqId) {
   const req = state.swapRequests.find(r => r.id === reqId);
   if (!req) return;
   state.swapRequests = state.swapRequests.filter(r => r.id !== reqId);
-  audit(`${req.toPerson} declined ${req.type} request from ${req.fromPerson}`);
+  audit(isManager() && state.currentUser !== req.toPerson ? `Manager declined ${req.type} request from ${req.fromPerson} for ${req.toPerson}` : `${req.toPerson} declined ${req.type} request from ${req.fromPerson}`);
   saveState(); render();
   toast(`Declined. ${req.fromPerson}'s turn stays as it was.`);
 }
@@ -1231,6 +1231,13 @@ function render() {
           <button class="btn btn-ghost" style="flex:1;" onclick="managerClearRequests()">Clear Swap Requests</button>
           <button class="btn btn-ghost" style="flex:1;" onclick="generateNextCycle(true)">Generate Next Cycle</button>
         </div>
+        <p style="font-weight:700; margin-top:16px;">Pending swap requests (Manager can approve)</p>
+        ${(state.swapRequests || []).filter(r => r.status === 'pending').length ? state.swapRequests.filter(r => r.status === 'pending').map(r => `
+          <div class="turn-item"><div style="flex:1;">
+            <div style="font-size:14px;"><strong>${r.fromPerson}</strong> → <strong>${r.toPerson}</strong> (${r.type})</div>
+            <div class="muted">${(state.turns.find(x => x.id === r.fromTurnId) || {}).chore || ''} ${(state.turns.find(x => x.id === r.fromTurnId) || {}).date || ''}${r.toTurnId ? ' ⇄ ' + ((state.turns.find(x => x.id === r.toTurnId) || {}).chore || '') + ' ' + ((state.turns.find(x => x.id === r.toTurnId) || {}).date || '') : ''}</div>
+          </div>
+          <span style="display:flex; gap:6px;"><button class="btn btn-primary btn-sm" onclick="acceptRequest('${r.id}')">Approve</button><button class="btn btn-danger btn-sm" onclick="declineRequest('${r.id}')">Decline</button></span></div>`).join('') : '<p class="muted">No pending swap requests.</p>'}
         <p style="font-weight:700; margin-top:16px;">Verification votes (Manager only)</p>
         ${(state.verifications || []).length ? [...state.verifications].reverse().slice(0, 10).map(v => `
           <div class="turn-item"><div>
