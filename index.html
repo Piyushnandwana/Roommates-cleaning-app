@@ -1217,6 +1217,12 @@ function render() {
           <button class="btn btn-ghost" style="flex:1;" onclick="managerClearRequests()">Clear Swap Requests</button>
           <button class="btn btn-ghost" style="flex:1;" onclick="generateNextCycle(true)">Generate Next Cycle</button>
         </div>
+        <p style="font-weight:700; margin-top:16px;">Verification votes (Manager only)</p>
+        ${(state.verifications || []).length ? [...state.verifications].reverse().slice(0, 10).map(v => `
+          <div class="turn-item"><div>
+            <div style="font-size:14px;"><strong>${v.person}</strong> • ${v.chore} • ${v.date} • ${v.status}</div>
+            <div class="muted">Picked: ${v.verifiers.join(', ')}${v.votedBy.length ? ' • Votes: ' + v.votedBy.map((n, i) => n + ' voted ' + (v.votes[i] ? 'Yes' : 'No')).join(', ') : ' • No votes yet'}</div>
+          </div></div>`).join('') : '<p class="muted">No verifications yet.</p>'}
         <div class="btn-row">
           <button class="btn btn-danger" style="flex:1;" onclick="resetDemo()">Reset Schedule</button>
           <button class="btn btn-ghost" style="flex:1;" onclick="managerLock()">Lock Manager Mode</button>
