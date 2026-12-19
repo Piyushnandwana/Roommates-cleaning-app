@@ -87,6 +87,7 @@
     <div id="swap-requests-container"></div>
 
     <!-- MY ACTIVE TURN HERO (IN LITTLE RED IF IT'S MY TURN) -->
+    <div id="verify-container"></div>
     <div id="hero-container"></div>
 
     <!-- FAIRNESS SCOREBOARD -->
@@ -203,6 +204,7 @@ const DEFAULT_DATA = {
   swapRequests: [],
   auditLog: [],
   pushSubs: {},
+  verifications: [],
   managerPinHash: null,
   settings: { managerEmail: '', reminderTime: '18:00', trashDays: 'Tue / Fri Trash, Sun Recycle' },
   members: [
@@ -344,7 +346,7 @@ let state = loadState();
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) { const parsed = JSON.parse(raw); if (!parsed.swapRequests) parsed.swapRequests = []; if (!parsed.auditLog) parsed.auditLog = []; if (!parsed.pushSubs) parsed.pushSubs = {}; if (!parsed.settings) parsed.settings = { managerEmail: '', reminderTime: '18:00', trashDays: 'Tue / Fri Trash, Sun Recycle' }; if (!('managerPinHash' in parsed)) parsed.managerPinHash = null; return parsed; }
+    if (raw) { const parsed = JSON.parse(raw); if (!parsed.swapRequests) parsed.swapRequests = []; if (!parsed.auditLog) parsed.auditLog = []; if (!parsed.pushSubs) parsed.pushSubs = {}; if (!parsed.verifications) parsed.verifications = []; if (!parsed.settings) parsed.settings = { managerEmail: '', reminderTime: '18:00', trashDays: 'Tue / Fri Trash, Sun Recycle' }; if (!('managerPinHash' in parsed)) parsed.managerPinHash = null; return parsed; }
   } catch (e) {}
   return JSON.parse(JSON.stringify(DEFAULT_DATA));
 }
@@ -584,6 +586,7 @@ function completeTurn(id, mode = 'normal') {
     if (m) m.flagged = false;
     toast(`${t.chore} marked Done!`);
   }
+  startVerification(t);
   audit(`${t.assignee} completed ${t.chore} (${mode})`);
   saveState(); render();
 }
@@ -755,6 +758,50 @@ function toggleCheck(turnId, idx) {
 }
 
 
+
+
+// --- ANONYMOUS VERIFICATION (2 random roommates confirm) ---
+function startVerification(t) {
+  const others = state.members.map(m => m.name).filter(n => n !== t.assignee);
+  const shuffled = others.sort(() => Math.random() - 0.5);
+  const verifiers = shuffled.slice(0, 2);
+  if (!state.verifications) state.verifications = [];
+  state.verifications = state.verifications.filter(v => v.turnId !== t.id);
+  state.verifications.push({
+    id: 'v' + Date.now(), turnId: t.id, chore: t.chore, date: t.date,
+    person: t.assignee, verifiers, votedBy: [], votes: [], status: 'pending', createdAt: new Date().toISOString()
+  });
+  audit(`Verification requested for ${t.assignee}'s ${t.chore} (2 anonymous roommates)`);
+}
+function castVote(verId, yes) {
+  const v = state.verifications.find(x => x.id === verId);
+  if (!v || v.status !== 'pending') return;
+  if (!v.verifiers.includes(state.currentUser)) return toast('This check is not for you.');
+  if (v.votedBy.includes(state.currentUser)) return toast('You already voted.');
+  v.votedBy.push(state.currentUser);
+  v.votes.push(yes);
+  audit(`Anonymous verification vote received for ${v.person}'s ${v.chore}`);
+  const t = state.turns.find(x => x.id === v.turnId);
+  if (v.votes.includes(false)) {
+    v.status = 'disputed';
+    if (t && t.status === 'done') {
+      t.status = 'flagged';
+      t.note = 'Verification failed: a roommate said not done';
+      const m = state.members.find(x => x.name === v.person);
+      if (m) { m.debt += 1; m.flagged = true; }
+    }
+    audit(`Verification FAILED for ${v.person}'s ${v.chore}. Points revoked, +1 debt. Voter stays anonymous.`);
+    toast('Vote recorded anonymously. This turn is now disputed.');
+  } else if (v.votes.length >= 2) {
+    v.status = 'verified';
+    if (t) t.note = (t.note ? t.note + ' • ' : '') + 'Verified by 2 roommates ✓';
+    audit(`Verification PASSED for ${v.person}'s ${v.chore}. Confirmed by 2 anonymous roommates.`);
+    toast('Vote recorded anonymously. Turn verified ✓');
+  } else {
+    toast('Vote recorded anonymously. Waiting for one more roommate.');
+  }
+  saveState(); render();
+}
 
 // --- PER-PERSON PIN LOGIN ---
 async function switchUser(name) {
@@ -1105,7 +1152,7 @@ function render() {
     return `<div class="turn-item ${isDue ? 'turn-red-border' : ''}">
       <div style="flex:1;">
         <div style="font-size:15px; font-weight:700;">${t.chore}</div>
-        <div class="muted">${t.date} • <strong>${t.assignee}</strong> (${t.pts} pt)${t.photo ? ' • 📷 proof' : ''}</div>
+        <div class="muted">${t.date} • <strong>${t.assignee}</strong> (${t.pts} pt)${t.photo ? ' • 📷 proof' : ''}${(state.verifications || []).some(v => v.turnId === t.id && v.status === 'verified') ? ' • ✓ verified' : ''}${(state.verifications || []).some(v => v.turnId === t.id && v.status === 'pending') ? ' • ⏳ verifying' : ''}</div>
       </div>
       <div style="display:flex; gap:6px; align-items:center;">${statusBadge}${swapBtn}${mgrBtns}${calBtn}${flagBtn}</div>
     </div>`;
@@ -1196,7 +1243,7 @@ function syncHeaders(extra) {
 }
 
 function sharedData() {
-  return { members: state.members, turns: state.turns, swapRequests: state.swapRequests, auditLog: state.auditLog, pushSubs: state.pushSubs, managerPinHash: state.managerPinHash, settings: state.settings };
+  return { members: state.members, turns: state.turns, swapRequests: state.swapRequests, auditLog: state.auditLog, pushSubs: state.pushSubs, verifications: state.verifications, managerPinHash: state.managerPinHash, settings: state.settings };
 }
 
 async function pullRemote() {
@@ -1234,7 +1281,7 @@ async function initSync() {
     const me = state.currentUser;
     state.members = remote.data.members || state.members;
     state.turns = remote.data.turns;
-    state.swapRequests = remote.data.swapRequests || []; state.auditLog = remote.data.auditLog || []; state.pushSubs = remote.data.pushSubs || {}; state.managerPinHash = remote.data.managerPinHash || null; state.settings = remote.data.settings || state.settings;
+    state.swapRequests = remote.data.swapRequests || []; state.auditLog = remote.data.auditLog || []; state.pushSubs = remote.data.pushSubs || {}; state.verifications = remote.data.verifications || []; state.managerPinHash = remote.data.managerPinHash || null; state.settings = remote.data.settings || state.settings;
     state.currentUser = me;
     lastSyncAt = remote.updated_at;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -1250,7 +1297,7 @@ async function initSync() {
       const me = state.currentUser;
       state.members = r.data.members || state.members;
       state.turns = r.data.turns || state.turns;
-      state.swapRequests = r.data.swapRequests || []; state.auditLog = r.data.auditLog || []; state.pushSubs = r.data.pushSubs || {}; state.managerPinHash = r.data.managerPinHash || null; state.settings = r.data.settings || state.settings;
+      state.swapRequests = r.data.swapRequests || []; state.auditLog = r.data.auditLog || []; state.pushSubs = r.data.pushSubs || {}; state.verifications = r.data.verifications || []; state.managerPinHash = r.data.managerPinHash || null; state.settings = r.data.settings || state.settings;
       state.currentUser = me;
       lastSyncAt = r.updated_at;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
