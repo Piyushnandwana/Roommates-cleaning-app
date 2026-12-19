@@ -26,7 +26,7 @@ Monthly balance: max(points) - min(points) must be <= 3. Never show a Balanced b
 4. Flag Still Full (24h window): turn flips to flagged, point revoked to 0, +1 penalty debt, red warning banner: "You didn't throw the trash! Please don't do that and keep the house clean, you stupid."
 
 ## Swap turns
-Every upcoming turn has a Swap button (hero card and schedule list). Swapping opens a sheet listing other people's upcoming turns; tapping one exchanges the two assignees and notes the swap on both turns. The sheet also offers giving the turn directly to another roommate. Points stay with the chore.
+Every upcoming turn has a Swap button (hero card and schedule list). Swapping opens a sheet listing other people's upcoming turns; tapping one creates a pending swap request; nothing changes until the other person opens the app under their name and taps Accept (assignees exchange, swap noted on both turns) or Decline (request removed, turns unchanged). The requester can share the request on WhatsApp and can cancel while pending. Asking someone to take a turn follows the same Accept/Decline flow. Points stay with the chore.
 
 ## Current schedule note
 Mamta threw Recycle on Dec 6 and Dec 13, 2026 (two weeks in a row), so her cleaning turns are scheduled later: Kitchen Clean Jan 9, 2027 and Living Space Jan 14, 2027. Seeded schedule runs Dec 18, 2026 to Jan 17, 2027, spread 2 pts.

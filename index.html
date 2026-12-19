@@ -83,6 +83,9 @@
     <!-- FAKE-DONE WARNING BANNER -->
     <div id="warning-container"></div>
 
+    <!-- SWAP REQUESTS WAITING FOR MY ANSWER -->
+    <div id="swap-requests-container"></div>
+
     <!-- MY ACTIVE TURN HERO (IN LITTLE RED IF IT'S MY TURN) -->
     <div id="hero-container"></div>
 
@@ -173,6 +176,7 @@ const STORAGE_KEY = 'fair_turns_5roomies_v3';
 
 const DEFAULT_DATA = {
   currentUser: 'Piyush',
+  swapRequests: [],
   members: [
     { name: 'Piyush', role: 'Manager', debt: 0, flagged: false },
     { name: 'Mamta', role: 'Member', debt: 0, flagged: false },
@@ -297,7 +301,7 @@ let state = loadState();
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) { const parsed = JSON.parse(raw); if (!parsed.swapRequests) parsed.swapRequests = []; return parsed; }
   } catch (e) {}
   return JSON.parse(JSON.stringify(DEFAULT_DATA));
 }
@@ -458,41 +462,122 @@ function openSwap(id) {
     <h3 style="font-size:17px;">Swap turn</h3>
     <p class="muted" style="margin-top:4px;">${t.date} • ${t.chore} • <strong>${t.assignee}</strong> (${t.pts} pt)</p>
     <p style="font-weight:700; margin-top:16px;">Exchange with another turn</p>
-    <p class="muted">You take theirs, they take yours. Points move with the chore.</p>
+    <p class="muted">This sends a request. Nothing changes until they tap Accept. They can also Decline.</p>
     ${others.length ? others.map(o => `
-      <button class="swap-option" onclick="doSwap('${t.id}', '${o.id}')">
+      <button class="swap-option" onclick="requestSwap('${t.id}', '${o.id}')">
         <strong>${o.assignee}</strong> — ${o.chore}<br/>
         <span class="muted">${o.date} • ${o.pts} pt</span>
       </button>`).join('') : '<p class="muted" style="margin-top:8px;">No other upcoming turns to swap with.</p>'}
-    <p style="font-weight:700; margin-top:18px;">Or just give this turn to</p>
+    <p style="font-weight:700; margin-top:18px;">Or ask someone to take this turn</p>
     <div class="btn-row" style="flex-wrap:wrap;">
-      ${people.map(m => `<button class="btn btn-ghost btn-sm" style="flex:1;" onclick="giveTurn('${t.id}', '${m.name}')">${m.name}</button>`).join('')}
+      ${people.map(m => `<button class="btn btn-ghost btn-sm" style="flex:1;" onclick="requestGive('${t.id}', '${m.name}')">${m.name}</button>`).join('')}
     </div>
     <div class="btn-row"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>`;
   document.getElementById('modal').classList.remove('hidden');
 }
 
-function doSwap(idA, idB) {
+function turnLabel(t) { return t ? `${t.chore} on ${t.date}` : 'a turn'; }
+
+function requestSwap(idA, idB) {
   const a = state.turns.find(x => x.id === idA);
   const b = state.turns.find(x => x.id === idB);
   if (!a || !b) return;
-  const personA = a.assignee, personB = b.assignee;
-  a.assignee = personB;
-  b.assignee = personA;
-  a.note = `Swapped: ${personB} takes this, ${personA} takes ${b.chore} on ${b.date}`;
-  b.note = `Swapped: ${personA} takes this, ${personB} takes ${a.chore} on ${a.date}`;
-  saveState(); closeModal(); render();
-  toast(`Swapped! ${personA} ⇄ ${personB}`);
+  if (state.swapRequests.some(r => r.status === 'pending' && (r.fromTurnId === idA || r.toTurnId === idA))) {
+    return toast('A swap request is already pending for this turn.');
+  }
+  const req = {
+    id: 'sr' + Date.now(), type: 'swap',
+    fromTurnId: idA, toTurnId: idB,
+    fromPerson: a.assignee, toPerson: b.assignee,
+    status: 'pending', created: new Date().toISOString()
+  };
+  state.swapRequests.push(req);
+  saveState(); render();
+  showRequestSent(req);
 }
 
-function giveTurn(id, name) {
+function requestGive(id, name) {
   const t = state.turns.find(x => x.id === id);
   if (!t) return;
-  const from = t.assignee;
-  t.assignee = name;
-  t.note = `Given by ${from} to ${name}`;
-  saveState(); closeModal(); render();
-  toast(`${t.chore} is now ${name}'s turn.`);
+  if (state.swapRequests.some(r => r.status === 'pending' && r.fromTurnId === id)) {
+    return toast('A request is already pending for this turn.');
+  }
+  const req = {
+    id: 'sr' + Date.now(), type: 'give',
+    fromTurnId: id, toTurnId: null,
+    fromPerson: t.assignee, toPerson: name,
+    status: 'pending', created: new Date().toISOString()
+  };
+  state.swapRequests.push(req);
+  saveState(); render();
+  showRequestSent(req);
+}
+
+function requestText(req) {
+  const a = state.turns.find(x => x.id === req.fromTurnId);
+  const b = req.toTurnId ? state.turns.find(x => x.id === req.toTurnId) : null;
+  if (req.type === 'swap') {
+    return `${req.fromPerson} wants to swap turns with ${req.toPerson}: ${turnLabel(a)} (${req.fromPerson}) ⇄ ${turnLabel(b)} (${req.toPerson}). Open Fair Turns, tap your name, and Accept or Decline: https://piyushnandwana.github.io/Roommates-cleaning-app/`;
+  }
+  return `${req.fromPerson} is asking ${req.toPerson} to take ${turnLabel(a)}. Open Fair Turns, tap your name, and Accept or Decline: https://piyushnandwana.github.io/Roommates-cleaning-app/`;
+}
+
+function showRequestSent(req) {
+  document.getElementById('modal-body').innerHTML = `
+    <h3 style="font-size:17px;">Request sent, waiting for ${req.toPerson}</h3>
+    <p class="muted" style="margin-top:6px; line-height:1.5;">Nothing changes until ${req.toPerson} opens the app, taps their name, and chooses <strong>Accept</strong> or <strong>Decline</strong>. Send them the request so they know:</p>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="shareRequest('${req.id}')">Share Request (WhatsApp)</button>
+    </div>
+    <div class="btn-row"><button class="btn btn-ghost" onclick="closeModal()">Done</button></div>`;
+  document.getElementById('modal').classList.remove('hidden');
+}
+
+function shareRequest(reqId) {
+  const req = state.swapRequests.find(r => r.id === reqId);
+  if (!req) return;
+  const text = requestText(req);
+  if (navigator.share) navigator.share({ title: 'Fair Turns swap request', text });
+  else { navigator.clipboard.writeText(text); toast('Request copied, paste it in WhatsApp!'); }
+}
+
+function acceptRequest(reqId) {
+  const req = state.swapRequests.find(r => r.id === reqId);
+  if (!req || req.status !== 'pending') return;
+  const a = state.turns.find(x => x.id === req.fromTurnId);
+  if (!a) return;
+  if (req.type === 'swap') {
+    const b = state.turns.find(x => x.id === req.toTurnId);
+    if (!b) return;
+    a.assignee = req.toPerson;
+    b.assignee = req.fromPerson;
+    a.note = `Swap accepted: ${req.toPerson} takes this, ${req.fromPerson} takes ${b.chore} on ${b.date}`;
+    b.note = `Swap accepted: ${req.fromPerson} takes this, ${req.toPerson} takes ${a.chore} on ${a.date}`;
+  } else {
+    a.assignee = req.toPerson;
+    a.note = `${req.toPerson} accepted taking this turn from ${req.fromPerson}`;
+  }
+  state.swapRequests = state.swapRequests.filter(r => r.id !== reqId);
+  saveState(); render();
+  toast(`Accepted! Turns updated.`);
+}
+
+function declineRequest(reqId) {
+  const req = state.swapRequests.find(r => r.id === reqId);
+  if (!req) return;
+  state.swapRequests = state.swapRequests.filter(r => r.id !== reqId);
+  saveState(); render();
+  toast(`Declined. ${req.fromPerson}'s turn stays as it was.`);
+}
+
+function cancelRequest(reqId) {
+  state.swapRequests = state.swapRequests.filter(r => r.id !== reqId);
+  saveState(); render();
+  toast('Request cancelled.');
+}
+
+function pendingForTurn(turnId) {
+  return state.swapRequests.find(r => r.status === 'pending' && (r.fromTurnId === turnId || r.toTurnId === turnId));
 }
 
 function toggleCheck(turnId, idx) {
@@ -554,6 +639,36 @@ function render() {
       </div>
     </div>
   `).join('');
+
+  // Swap requests: incoming need my Accept/Decline, outgoing show waiting
+  const incoming = state.swapRequests.filter(r => r.status === 'pending' && r.toPerson === me);
+  const outgoing = state.swapRequests.filter(r => r.status === 'pending' && r.fromPerson === me);
+  document.getElementById('swap-requests-container').innerHTML =
+    incoming.map(r => {
+      const a = state.turns.find(x => x.id === r.fromTurnId);
+      const b = r.toTurnId ? state.turns.find(x => x.id === r.toTurnId) : null;
+      const detail = r.type === 'swap'
+        ? `<strong>${r.fromPerson}</strong> wants to swap: you take <strong>${turnLabel(a)}</strong>, ${r.fromPerson} takes your <strong>${turnLabel(b)}</strong>.`
+        : `<strong>${r.fromPerson}</strong> is asking you to take <strong>${turnLabel(a)}</strong>.`;
+      return `<div class="card" style="border:1px solid var(--warn);">
+        <span class="badge badge-warn">SWAP REQUEST</span>
+        <p style="font-size:14px; line-height:1.5; margin-top:8px;">${detail}</p>
+        <p class="muted" style="margin-top:4px;">Agree or not? Nothing changes unless you accept.</p>
+        <div class="btn-row">
+          <button class="btn btn-primary" style="flex:1;" onclick="acceptRequest('${r.id}')">✓ Accept</button>
+          <button class="btn btn-danger" style="flex:1;" onclick="declineRequest('${r.id}')">✕ Decline</button>
+        </div>
+      </div>`;
+    }).join('') +
+    outgoing.map(r => `
+      <div class="card">
+        <span class="badge badge-warn">WAITING FOR ${r.toPerson.toUpperCase()}</span>
+        <p class="muted" style="margin-top:8px; line-height:1.5;">${requestText(r).split('. Open Fair Turns')[0]}. Waiting for ${r.toPerson} to Accept or Decline.</p>
+        <div class="btn-row">
+          <button class="btn btn-ghost btn-sm" style="flex:1;" onclick="shareRequest('${r.id}')">Share Request Again</button>
+          <button class="btn btn-ghost btn-sm" style="flex:1;" onclick="cancelRequest('${r.id}')">Cancel Request</button>
+        </div>
+      </div>`).join('');
 
   // Hero card: my next active or upcoming turn
   const myNext = state.turns.find(t => t.assignee === me && (t.status === 'due' || t.status === 'scheduled'));
@@ -629,7 +744,10 @@ function render() {
       ? `<button class="btn btn-danger btn-sm" onclick="flagStillFull('${t.id}')">Still Full!</button>` : '';
     const calBtn = (t.status !== 'done' && t.status !== 'covered_early')
       ? `<button class="btn btn-ghost btn-sm" onclick='addToCalendar(${JSON.stringify(t)})'>Cal</button>` : '';
-    const swapBtn = (t.status === 'due' || t.status === 'scheduled')
+    const pend = pendingForTurn(t.id);
+    const swapBtn = pend
+      ? `<span class="badge badge-warn">SWAP PENDING</span>`
+      : (t.status === 'due' || t.status === 'scheduled')
       ? `<button class="btn btn-ghost btn-sm" onclick="openSwap('${t.id}')">⇄ Swap</button>` : '';
 
     return `<div class="turn-item ${isDue ? 'turn-red-border' : ''}">
