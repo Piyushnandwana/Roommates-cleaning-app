@@ -147,11 +147,14 @@
     </div>
 
     <div class="card">
+      <h3 style="font-size: 15px; margin-bottom: 8px;">Activity Log</h3>
+      <div id="audit-list"></div>
+    </div>
+
+    <div class="card">
       <h3 style="font-size: 15px; margin-bottom: 8px;">Roommates & Debt Status</h3>
       <div id="roster-list"></div>
-      <div class="btn-row">
-        <button class="btn btn-ghost" onclick="resetDemo()">Reset Demo Data</button>
-      </div>
+      <div id="manager-panel"></div>
     </div>
   </div>
 
@@ -172,11 +175,14 @@
 <div id="toast" class="toast hidden"></div>
 
 <script>
-const STORAGE_KEY = 'fair_turns_5roomies_v5';
+const STORAGE_KEY = 'fair_turns_5roomies_v6';
 
 const DEFAULT_DATA = {
   currentUser: 'Piyush',
   swapRequests: [],
+  auditLog: [],
+  managerPinHash: null,
+  settings: { managerEmail: '', reminderTime: '18:00', trashDays: 'Tue / Fri Trash, Sun Recycle' },
   members: [
     { name: 'Piyush', role: 'Manager', debt: 0, flagged: false },
     { name: 'Mamta', role: 'Member', debt: 0, flagged: false },
@@ -316,7 +322,7 @@ let state = loadState();
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) { const parsed = JSON.parse(raw); if (!parsed.swapRequests) parsed.swapRequests = []; return parsed; }
+    if (raw) { const parsed = JSON.parse(raw); if (!parsed.swapRequests) parsed.swapRequests = []; if (!parsed.auditLog) parsed.auditLog = []; if (!parsed.settings) parsed.settings = { managerEmail: '', reminderTime: '18:00', trashDays: 'Tue / Fri Trash, Sun Recycle' }; if (!('managerPinHash' in parsed)) parsed.managerPinHash = null; return parsed; }
   } catch (e) {}
   return JSON.parse(JSON.stringify(DEFAULT_DATA));
 }
@@ -325,6 +331,7 @@ function saveState() {
   schedulePush();
 }
 function resetDemo() {
+  if (!managerOnly()) return;
   if (!confirm('Reset schedule back to default 5-roommate setup?')) return;
   state = JSON.parse(JSON.stringify(DEFAULT_DATA));
   saveState();
@@ -413,9 +420,124 @@ function triggerDownload(content, filename) {
 }
 
 // --- ACTIONS ---
+
+// --- MANAGER LOCK + AUDIT ---
+let managerUnlocked = sessionStorage.getItem('fair_manager_unlocked') === '1';
+function isManager() { return state.currentUser === 'Piyush' && managerUnlocked; }
+async function hashPin(pin) {
+  try {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('fair-turns:' + pin));
+    return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+  } catch (e) { return 'pin:' + pin; }
+}
+async function managerUnlock() {
+  if (state.currentUser !== 'Piyush') return toast('Only Piyush (Manager) can unlock manager settings.');
+  const pin = prompt(state.managerPinHash ? 'Enter manager PIN' : 'Set a 4-digit manager PIN');
+  if (!pin || pin.length < 4) return toast('PIN must be at least 4 digits.');
+  const h = await hashPin(pin);
+  if (!state.managerPinHash) {
+    state.managerPinHash = h;
+    audit('Manager PIN set');
+    saveState();
+    toast('Manager PIN set. Keep it private.');
+  } else if (h !== state.managerPinHash) {
+    return toast('Wrong PIN.');
+  }
+  managerUnlocked = true;
+  sessionStorage.setItem('fair_manager_unlocked', '1');
+  render();
+  toast('Manager mode unlocked.');
+}
+function managerLock() {
+  managerUnlocked = false;
+  sessionStorage.removeItem('fair_manager_unlocked');
+  render();
+  toast('Manager mode locked.');
+}
+function audit(text) {
+  if (!state.auditLog) state.auditLog = [];
+  state.auditLog.unshift({ at: new Date().toISOString(), by: state.currentUser, text });
+  state.auditLog = state.auditLog.slice(0, 60);
+}
+function managerOnly() {
+  if (isManager()) return true;
+  toast('Manager only. Piyush must unlock manager mode in the House tab.');
+  return false;
+}
+function saveSettings() {
+  if (!managerOnly()) return;
+  state.settings.managerEmail = document.getElementById('set-email').value.trim();
+  state.settings.reminderTime = document.getElementById('set-reminder').value;
+  state.settings.trashDays = document.getElementById('set-trashdays').value.trim();
+  audit('Manager updated house/mail settings');
+  saveState(); render();
+  toast('Settings saved.');
+}
+function managerAdjustDebt(name, delta) {
+  if (!managerOnly()) return;
+  const m = state.members.find(x => x.name === name);
+  if (!m) return;
+  m.debt = Math.max(0, m.debt + delta);
+  audit(`Manager set ${name} debt to ${m.debt}`);
+  saveState(); render();
+}
+function managerResetPoints() {
+  if (!managerOnly()) return;
+  if (!confirm('Reset everyone to 0 points and 0 debt? Done turns stay done but earn 0.')) return;
+  state.turns.forEach(t => { if (t.status === 'done') t.pts = 0; });
+  state.members.forEach(m => { m.debt = 0; m.flagged = false; });
+  audit('Manager reset all points and debt to 0');
+  saveState(); render();
+  toast('Everyone is back to 0.');
+}
+function managerClearRequests() {
+  if (!managerOnly()) return;
+  state.swapRequests = [];
+  audit('Manager cleared pending swap requests');
+  saveState(); render();
+  toast('Pending requests cleared.');
+}
+function managerReassign(turnId) {
+  if (!managerOnly()) return;
+  const t = state.turns.find(x => x.id === turnId);
+  if (!t) return;
+  const names = state.members.map(m => m.name).join(', ');
+  const name = prompt(`Reassign "${t.chore}" on ${t.date} to (${names})`, t.assignee);
+  if (!name || !state.members.some(m => m.name === name)) return toast('Name not in the house list.');
+  audit(`Manager reassigned ${t.chore} ${t.date} from ${t.assignee} to ${name}`);
+  t.assignee = name;
+  t.note = 'Reassigned by Manager';
+  saveState(); render();
+}
+function managerDeleteTurn(turnId) {
+  if (!managerOnly()) return;
+  const t = state.turns.find(x => x.id === turnId);
+  if (!t || !confirm(`Delete ${t.chore} on ${t.date} (${t.assignee})?`)) return;
+  state.turns = state.turns.filter(x => x.id !== turnId);
+  audit(`Manager deleted ${t.chore} ${t.date} (${t.assignee})`);
+  saveState(); render();
+}
+function managerAddTurn() {
+  if (!managerOnly()) return;
+  const chore = document.getElementById('add-chore').value.trim();
+  const date = document.getElementById('add-date').value;
+  const assignee = document.getElementById('add-person').value;
+  const pts = parseInt(document.getElementById('add-pts').value, 10) || 1;
+  if (!chore || !date) return toast('Add a chore name and date.');
+  state.turns.push({ id: 't' + Date.now(), type: chore.toLowerCase().includes('trash') || chore.toLowerCase().includes('recycle') ? 'waste' : 'deep', chore, date, assignee, pts, status: 'scheduled', note: 'Added by Manager' });
+  state.turns.sort((a, b) => a.date.localeCompare(b.date));
+  audit(`Manager added ${chore} on ${date} for ${assignee}`);
+  saveState(); render();
+  toast('Turn added.');
+}
+
+
 function completeTurn(id, mode = 'normal') {
   const t = state.turns.find(x => x.id === id);
   if (!t) return;
+  if (mode === 'normal' && t.checklist && t.checklist.some(c => !c.done)) {
+    return toast('Tick every checklist item first, then Mark Done.');
+  }
   if (mode === 'recycle_instead' || mode === 'both') {
     t.status = 'done';
     t.pts = mode === 'both' ? 2 : 1;
@@ -440,6 +562,7 @@ function completeTurn(id, mode = 'normal') {
     if (m) m.flagged = false;
     toast(`${t.chore} marked Done!`);
   }
+  audit(`${t.assignee} completed ${t.chore} (${mode})`);
   saveState(); render();
 }
 
@@ -452,6 +575,7 @@ function markOut(id) {
   if (m) m.debt += 1;
   t.assignee = coverPerson;
   t.note = `Covering for ${outPerson} (owes 2x next week)`;
+  audit(`${outPerson} marked Out for ${t.chore}, ${coverPerson} covers`);
   saveState(); render();
   toast(`${outPerson} marked Out (+1 Debt). ${coverPerson} covers!`);
 }
@@ -463,6 +587,7 @@ function flagStillFull(id) {
   t.pts = 0;
   const m = state.members.find(x => x.name === t.assignee);
   if (m) { m.debt += 1; m.flagged = true; }
+  audit(`${state.currentUser} flagged ${t.assignee} Still Full on ${t.chore}`);
   saveState(); render();
   toast(`Flagged! Warning sent to ${t.assignee} (+1 Penalty Debt).`);
 }
@@ -472,6 +597,7 @@ function flagStillFull(id) {
 function openSwap(id) {
   const t = state.turns.find(x => x.id === id);
   if (!t) return;
+  if (t.assignee !== state.currentUser && !isManager()) return toast('You can only swap your own turns.');
   const others = state.turns.filter(x => x.id !== id && x.assignee !== t.assignee && (x.status === 'due' || x.status === 'scheduled'));
   const people = state.members.filter(m => m.name !== t.assignee);
   document.getElementById('modal-body').innerHTML = `
@@ -508,6 +634,7 @@ function requestSwap(idA, idB) {
     status: 'pending', created: new Date().toISOString()
   };
   state.swapRequests.push(req);
+  audit(`${req.fromPerson} requested swap with ${req.toPerson}`);
   saveState(); render();
   showRequestSent(req);
 }
@@ -574,6 +701,7 @@ function acceptRequest(reqId) {
     a.note = `${req.toPerson} accepted taking this turn from ${req.fromPerson}`;
   }
   state.swapRequests = state.swapRequests.filter(r => r.id !== reqId);
+  audit(`${req.toPerson} accepted ${req.type} request from ${req.fromPerson}`);
   saveState(); render();
   toast(`Accepted! Turns updated.`);
 }
@@ -582,6 +710,7 @@ function declineRequest(reqId) {
   const req = state.swapRequests.find(r => r.id === reqId);
   if (!req) return;
   state.swapRequests = state.swapRequests.filter(r => r.id !== reqId);
+  audit(`${req.toPerson} declined ${req.type} request from ${req.fromPerson}`);
   saveState(); render();
   toast(`Declined. ${req.fromPerson}'s turn stays as it was.`);
 }
@@ -747,12 +876,16 @@ function render() {
   // Schedule list
   document.getElementById('schedule-list').innerHTML = state.turns.map(t => {
     const isDue = t.status === 'due' || t.status === 'flagged';
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const isOverdue = (t.status === 'due' || t.status === 'scheduled') && t.date < todayStr;
     const statusBadge = t.status === 'done'
       ? `<span class="badge badge-ok">DONE</span>`
       : t.status === 'covered_early'
       ? `<span class="badge badge-warn">COVERED</span>`
       : t.status === 'flagged'
       ? `<span class="badge badge-red">FLAGGED</span>`
+      : isOverdue
+      ? `<span class="badge badge-red">OVERDUE</span>`
       : t.status === 'due'
       ? `<span class="badge badge-red">DUE</span>`
       : `<span class="muted">${t.date.slice(5)}</span>`;
@@ -763,15 +896,17 @@ function render() {
     const pend = pendingForTurn(t.id);
     const swapBtn = pend
       ? `<span class="badge badge-warn">SWAP PENDING</span>`
-      : (t.status === 'due' || t.status === 'scheduled')
+      : ((t.status === 'due' || t.status === 'scheduled') && (t.assignee === me || isManager()))
       ? `<button class="btn btn-ghost btn-sm" onclick="openSwap('${t.id}')">⇄ Swap</button>` : '';
+    const mgrBtns = isManager() && t.status !== 'done'
+      ? `<button class="btn btn-ghost btn-sm" onclick="managerReassign('${t.id}')">Edit</button><button class="btn btn-danger btn-sm" onclick="managerDeleteTurn('${t.id}')">Del</button>` : '';
 
     return `<div class="turn-item ${isDue ? 'turn-red-border' : ''}">
       <div style="flex:1;">
         <div style="font-size:15px; font-weight:700;">${t.chore}</div>
         <div class="muted">${t.date} • <strong>${t.assignee}</strong> (${t.pts} pt)</div>
       </div>
-      <div style="display:flex; gap:6px; align-items:center;">${statusBadge}${swapBtn}${calBtn}${flagBtn}</div>
+      <div style="display:flex; gap:6px; align-items:center;">${statusBadge}${swapBtn}${mgrBtns}${calBtn}${flagBtn}</div>
     </div>`;
   }).join('');
 
@@ -779,16 +914,63 @@ function render() {
   document.getElementById('roster-list').innerHTML = state.members.map(m => `
     <div class="turn-item">
       <span><strong>${m.name}</strong> <span class="muted">(${m.role})</span></span>
-      <span class="badge ${m.debt ? 'badge-red' : 'badge-ok'}">${m.debt ? m.debt + ' Debt (2x next wk)' : 'Even'}</span>
+      <span style="display:flex; gap:6px; align-items:center;">
+        ${isManager() ? `<button class="btn btn-ghost btn-sm" onclick="managerAdjustDebt('${m.name}', -1)">−</button><button class="btn btn-ghost btn-sm" onclick="managerAdjustDebt('${m.name}', 1)">+</button>` : ''}
+        <span class="badge ${m.debt ? 'badge-red' : 'badge-ok'}">${m.debt ? m.debt + ' Debt (2x next wk)' : 'Even'}</span>
+      </span>
     </div>
   `).join('');
+
+  // Audit log
+  const auditEl = document.getElementById('audit-list');
+  if (auditEl) {
+    auditEl.innerHTML = (state.auditLog && state.auditLog.length)
+      ? state.auditLog.slice(0, 15).map(a => `<div class="turn-item"><div><div style="font-size:14px;">${a.text}</div><div class="muted">${new Date(a.at).toLocaleString()} • by ${a.by}</div></div></div>`).join('')
+      : '<p class="muted">No activity yet. Done, Out, Flag and swaps will show here.</p>';
+  }
+
+  // Manager panel (settings editable only by unlocked Manager)
+  const mp = document.getElementById('manager-panel');
+  if (mp) {
+    if (!isManager()) {
+      mp.innerHTML = `
+        <p class="muted" style="line-height:1.5;">House and mail settings, schedule edits, points reset and debt edits are <strong>Manager only</strong> (Piyush, PIN protected). Everyone else can do their own turns, request swaps, and flag a full bin.</p>
+        <div class="btn-row"><button class="btn btn-ghost" onclick="managerUnlock()">🔒 Manager Unlock</button></div>`;
+    } else {
+      mp.innerHTML = `
+        <span class="badge badge-ok">MANAGER MODE ON</span>
+        <p class="muted" style="margin-top:10px;">Manager email (for house alerts)</p>
+        <input id="set-email" type="email" value="${state.settings.managerEmail || ''}" placeholder="manager@email.com" style="width:100%; min-height:44px; border-radius:11px; border:1px solid var(--border); background:var(--card2); color:var(--text); padding:0 12px; margin-top:4px;" />
+        <p class="muted" style="margin-top:10px;">Reminder time</p>
+        <input id="set-reminder" type="time" value="${state.settings.reminderTime || '18:00'}" style="width:100%; min-height:44px; border-radius:11px; border:1px solid var(--border); background:var(--card2); color:var(--text); padding:0 12px; margin-top:4px;" />
+        <p class="muted" style="margin-top:10px;">Trash days</p>
+        <input id="set-trashdays" type="text" value="${state.settings.trashDays || ''}" style="width:100%; min-height:44px; border-radius:11px; border:1px solid var(--border); background:var(--card2); color:var(--text); padding:0 12px; margin-top:4px;" />
+        <div class="btn-row"><button class="btn btn-primary" onclick="saveSettings()">Save Settings</button></div>
+        <p style="font-weight:700; margin-top:16px;">Add a turn</p>
+        <input id="add-chore" type="text" placeholder="Chore name, e.g. Deep Clean" style="width:100%; min-height:44px; border-radius:11px; border:1px solid var(--border); background:var(--card2); color:var(--text); padding:0 12px; margin-top:6px;" />
+        <div class="btn-row">
+          <input id="add-date" type="date" style="flex:1; min-height:44px; border-radius:11px; border:1px solid var(--border); background:var(--card2); color:var(--text); padding:0 10px;" />
+          <select id="add-person" style="flex:1; min-height:44px; border-radius:11px; border:1px solid var(--border); background:var(--card2); color:var(--text); padding:0 10px;">${state.members.map(m => `<option>${m.name}</option>`).join('')}</select>
+          <input id="add-pts" type="number" value="1" min="0" max="10" style="width:64px; min-height:44px; border-radius:11px; border:1px solid var(--border); background:var(--card2); color:var(--text); padding:0 10px;" />
+        </div>
+        <div class="btn-row"><button class="btn btn-ghost" onclick="managerAddTurn()">Add Turn</button></div>
+        <div class="btn-row">
+          <button class="btn btn-ghost" style="flex:1;" onclick="managerResetPoints()">Reset All to 0</button>
+          <button class="btn btn-ghost" style="flex:1;" onclick="managerClearRequests()">Clear Swap Requests</button>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-danger" style="flex:1;" onclick="resetDemo()">Reset Schedule</button>
+          <button class="btn btn-ghost" style="flex:1;" onclick="managerLock()">Lock Manager Mode</button>
+        </div>`;
+    }
+  }
 }
 
 
 // --- SUPABASE SYNC (shared house state across phones) ---
 const SUPABASE_URL = 'https://aehdsjfnmcsghthorcog.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_CJcE1pEGmlDKUprK0-09mQ_Aw65iLVA';
-const HOUSE_ID = 'roommates-jc-fair-turns-v3';
+const HOUSE_ID = 'roommates-jc-fair-turns-v4';
 let lastSyncAt = null;
 let pushTimer = null;
 let syncReady = false;
@@ -802,7 +984,7 @@ function syncHeaders(extra) {
 }
 
 function sharedData() {
-  return { members: state.members, turns: state.turns, swapRequests: state.swapRequests };
+  return { members: state.members, turns: state.turns, swapRequests: state.swapRequests, auditLog: state.auditLog, managerPinHash: state.managerPinHash, settings: state.settings };
 }
 
 async function pullRemote() {
@@ -840,7 +1022,7 @@ async function initSync() {
     const me = state.currentUser;
     state.members = remote.data.members || state.members;
     state.turns = remote.data.turns;
-    state.swapRequests = remote.data.swapRequests || [];
+    state.swapRequests = remote.data.swapRequests || []; state.auditLog = remote.data.auditLog || []; state.managerPinHash = remote.data.managerPinHash || null; state.settings = remote.data.settings || state.settings;
     state.currentUser = me;
     lastSyncAt = remote.updated_at;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -855,7 +1037,7 @@ async function initSync() {
       const me = state.currentUser;
       state.members = r.data.members || state.members;
       state.turns = r.data.turns || state.turns;
-      state.swapRequests = r.data.swapRequests || [];
+      state.swapRequests = r.data.swapRequests || []; state.auditLog = r.data.auditLog || []; state.managerPinHash = r.data.managerPinHash || null; state.settings = r.data.settings || state.settings;
       state.currentUser = me;
       lastSyncAt = r.updated_at;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
