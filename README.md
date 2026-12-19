@@ -33,6 +33,8 @@ Muse edits `index.html`, commits, and pushes to `main`. GitHub Pages redeploys a
 - Took both Trash and Recycle: +2 pts, same Sunday shift.
 - I'm Out: next person covers, absent person gets +1 debt and owes 2x payback.
 - Flag Still Full: point revoked, +1 penalty debt, red warning banner.
+- Swap Turns: tap Swap on any upcoming turn to exchange it with another person's turn, or give it to someone else. Points move with the chore.
+- Mamta threw Recycle on Dec 6 and Dec 13, 2026, so her cleaning is pushed later: first cleaning is Kitchen Clean on Jan 9, 2027, then Living Space on Jan 14. Schedule runs through Jan 17, 2027.
 
 Monthly effort target is 40 pts across 4 weeks, 8 pts each. The Balanced badge only shows when the spread is 3 pts or less.
 

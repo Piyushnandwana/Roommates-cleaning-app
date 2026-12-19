@@ -61,6 +61,8 @@
     .modal-sheet { width: 100%; max-width: 480px; background: var(--card); border-radius: 24px 24px 0 0; padding: 20px 16px 32px; max-height: 85dvh; overflow-y: auto; }
     .toast { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); width: calc(100% - 32px); max-width: 448px; background: #1e293b; border: 1px solid var(--accent); color: var(--text); padding: 12px 16px; border-radius: 14px; z-index: 100; font-size: 14px; font-weight: 600; box-shadow: 0 12px 28px rgba(0,0,0,.45); }
     .muted { color: var(--muted); font-size: 13px; }
+    .swap-option { width: 100%; text-align: left; background: var(--card2); color: var(--text); border: 1px solid var(--border); border-radius: 13px; padding: 12px 14px; margin-top: 8px; cursor: pointer; font-size: 14px; }
+    .swap-option:active { transform: scale(.99); }
   </style>
 </head>
 <body>
@@ -99,6 +101,7 @@
         <h3 style="font-size: 15px;">House Schedule</h3>
         <button class="btn btn-ghost btn-sm" onclick="shareWhatsApp()">Share Update</button>
       </div>
+      <p class="muted" style="margin-bottom:4px;">Tap <strong>Swap</strong> on any turn to exchange it with another turn, or give it to someone else.</p>
       <div id="schedule-list"></div>
     </div>
   </div>
@@ -129,6 +132,10 @@
       <div class="turn-item">
         <div><strong>Bathroom Scrub (Weekly)</strong><div class="muted">Toilet, sink, mirror, shower & mop</div></div>
         <span class="badge badge-ok">3 pts</span>
+      </div>
+      <div class="turn-item">
+        <div><strong>Swap Turns</strong><div class="muted">Tap Swap on any turn to exchange with another turn or person</div></div>
+        <span class="badge badge-ok">⇄</span>
       </div>
       <div class="turn-item">
         <div><strong>Living Space & Stairs (2×/mo)</strong><div class="muted">Sweep/vacuum & clear clutter</div></div>
@@ -162,7 +169,7 @@
 <div id="toast" class="toast hidden"></div>
 
 <script>
-const STORAGE_KEY = 'fair_turns_5roomies_v2';
+const STORAGE_KEY = 'fair_turns_5roomies_v3';
 
 const DEFAULT_DATA = {
   currentUser: 'Piyush',
@@ -174,9 +181,10 @@ const DEFAULT_DATA = {
     { name: 'Prateek', role: 'Member', debt: 0, flagged: false }
   ],
   turns: [
-    { id: 't1', type: 'waste', chore: 'Trash Run (Tue)', date: '2026-12-15', assignee: 'Prateek', pts: 1, status: 'done', note: 'Trash emptied' },
-    { id: 't2', type: 'waste', chore: 'Trash Run (Fri)', date: '2026-12-18', assignee: 'Piyush', pts: 1, status: 'due', note: 'If not full, take Recycle instead' },
-    { id: 't3', type: 'deep', chore: 'Kitchen Clean', date: '2026-12-19', assignee: 'Mamta', pts: 3, status: 'due',
+    { id: 't1', type: 'waste', chore: 'Recycle Run (Sun)', date: '2026-12-06', assignee: 'Mamta', pts: 1, status: 'done', note: 'Threw recycle (week 1 of 2)' },
+    { id: 't2', type: 'waste', chore: 'Recycle Run (Sun)', date: '2026-12-13', assignee: 'Mamta', pts: 1, status: 'done', note: 'Threw recycle (week 2 of 2), cleaning break after this' },
+    { id: 't3', type: 'waste', chore: 'Trash Run (Fri)', date: '2026-12-18', assignee: 'Piyush', pts: 1, status: 'due', note: 'If not full, take Recycle instead' },
+    { id: 't4', type: 'deep', chore: 'Kitchen Clean', date: '2026-12-19', assignee: 'Revanth', pts: 3, status: 'due',
       checklist: [
         { text: 'Clean microwave inside & turntable', done: false },
         { text: 'Scrub sink inside & drain', done: false },
@@ -184,23 +192,103 @@ const DEFAULT_DATA = {
         { text: 'Clean refrigerator shelves & toss expired food', done: false }
       ]
     },
-    { id: 't4', type: 'waste', chore: 'Recycle Run (Sun)', date: '2026-12-20', assignee: 'Mamta', pts: 1, status: 'scheduled', note: 'Sunday Recycle' },
-    { id: 't5', type: 'deep', chore: 'Bathroom Scrub', date: '2026-12-21', assignee: 'Revanth', pts: 3, status: 'scheduled',
+    { id: 't5', type: 'waste', chore: 'Recycle Run (Sun)', date: '2026-12-20', assignee: 'Prajakta', pts: 1, status: 'scheduled', note: 'Sunday Recycle' },
+    { id: 't6', type: 'deep', chore: 'Bathroom Scrub', date: '2026-12-21', assignee: 'Prateek', pts: 3, status: 'scheduled',
       checklist: [
         { text: 'Scrub toilet, sink & mirror', done: false },
         { text: 'Scrub shower/tub & drain', done: false },
         { text: 'Mop bathroom floor & restock tissue', done: false }
       ]
     },
-    { id: 't6', type: 'waste', chore: 'Trash Run (Tue)', date: '2026-12-22', assignee: 'Revanth', pts: 1, status: 'scheduled', note: 'If not full, take Recycle instead' },
-    { id: 't7', type: 'deep', chore: 'Living Space & Stairs', date: '2026-12-24', assignee: 'Prajakta', pts: 2, status: 'scheduled',
+    { id: 't7', type: 'waste', chore: 'Trash Run (Tue)', date: '2026-12-22', assignee: 'Revanth', pts: 1, status: 'scheduled', note: 'If not full, take Recycle instead' },
+    { id: 't8', type: 'deep', chore: 'Living Space & Stairs', date: '2026-12-24', assignee: 'Piyush', pts: 2, status: 'scheduled',
       checklist: [
         { text: 'Vacuum/sweep living room & stairs', done: false },
         { text: 'Wipe coffee table & clear clutter', done: false }
       ]
     },
-    { id: 't8', type: 'waste', chore: 'Trash Run (Fri)', date: '2026-12-25', assignee: 'Prajakta', pts: 1, status: 'scheduled', note: 'If not full, take Recycle instead' },
-    { id: 't9', type: 'waste', chore: 'Recycle Run (Sun)', date: '2026-12-27', assignee: 'Prateek', pts: 1, status: 'scheduled', note: 'Sunday Recycle' }
+    { id: 't9', type: 'waste', chore: 'Trash Run (Fri)', date: '2026-12-25', assignee: 'Prateek', pts: 1, status: 'scheduled', note: 'If not full, take Recycle instead' },
+    { id: 't10', type: 'deep', chore: 'Kitchen Clean', date: '2026-12-26', assignee: 'Prajakta', pts: 3, status: 'scheduled',
+      checklist: [
+        { text: 'Clean microwave inside & turntable', done: false },
+        { text: 'Scrub sink inside & drain', done: false },
+        { text: 'Wipe stove, counters & backsplash', done: false },
+        { text: 'Clean refrigerator shelves & toss expired food', done: false }
+      ]
+    },
+    { id: 't11', type: 'waste', chore: 'Recycle Run (Sun)', date: '2026-12-27', assignee: 'Mamta', pts: 1, status: 'scheduled', note: 'Sunday Recycle' },
+    { id: 't12', type: 'deep', chore: 'Bathroom Scrub', date: '2026-12-28', assignee: 'Piyush', pts: 3, status: 'scheduled',
+      checklist: [
+        { text: 'Scrub toilet, sink & mirror', done: false },
+        { text: 'Scrub shower/tub & drain', done: false },
+        { text: 'Mop bathroom floor & restock tissue', done: false }
+      ]
+    },
+    { id: 't13', type: 'waste', chore: 'Trash Run (Tue)', date: '2026-12-29', assignee: 'Piyush', pts: 1, status: 'scheduled', note: 'If not full, take Recycle instead' },
+    { id: 't14', type: 'deep', chore: 'Living Space & Stairs', date: '2026-12-31', assignee: 'Revanth', pts: 2, status: 'scheduled',
+      checklist: [
+        { text: 'Vacuum/sweep living room & stairs', done: false },
+        { text: 'Wipe coffee table & clear clutter', done: false }
+      ]
+    },
+    { id: 't15', type: 'waste', chore: 'Trash Run (Fri)', date: '2027-01-01', assignee: 'Prajakta', pts: 1, status: 'scheduled', note: 'If not full, take Recycle instead' },
+    { id: 't16', type: 'deep', chore: 'Kitchen Clean', date: '2027-01-02', assignee: 'Prateek', pts: 3, status: 'scheduled',
+      checklist: [
+        { text: 'Clean microwave inside & turntable', done: false },
+        { text: 'Scrub sink inside & drain', done: false },
+        { text: 'Wipe stove, counters & backsplash', done: false },
+        { text: 'Clean refrigerator shelves & toss expired food', done: false }
+      ]
+    },
+    { id: 't17', type: 'waste', chore: 'Recycle Run (Sun)', date: '2027-01-03', assignee: 'Revanth', pts: 1, status: 'scheduled', note: 'Sunday Recycle' },
+    { id: 't18', type: 'deep', chore: 'Bathroom Scrub', date: '2027-01-04', assignee: 'Prajakta', pts: 3, status: 'scheduled',
+      checklist: [
+        { text: 'Scrub toilet, sink & mirror', done: false },
+        { text: 'Scrub shower/tub & drain', done: false },
+        { text: 'Mop bathroom floor & restock tissue', done: false }
+      ]
+    },
+    { id: 't19', type: 'waste', chore: 'Trash Run (Tue)', date: '2027-01-05', assignee: 'Prateek', pts: 1, status: 'scheduled', note: 'If not full, take Recycle instead' },
+    { id: 't20', type: 'deep', chore: 'Living Space & Stairs', date: '2027-01-07', assignee: 'Prateek', pts: 2, status: 'scheduled',
+      checklist: [
+        { text: 'Vacuum/sweep living room & stairs', done: false },
+        { text: 'Wipe coffee table & clear clutter', done: false }
+      ]
+    },
+    { id: 't21', type: 'waste', chore: 'Trash Run (Fri)', date: '2027-01-08', assignee: 'Mamta', pts: 1, status: 'scheduled', note: 'If not full, take Recycle instead' },
+    { id: 't22', type: 'deep', chore: 'Kitchen Clean', date: '2027-01-09', assignee: 'Mamta', pts: 3, status: 'scheduled',
+      checklist: [
+        { text: 'Clean microwave inside & turntable', done: false },
+        { text: 'Scrub sink inside & drain', done: false },
+        { text: 'Wipe stove, counters & backsplash', done: false },
+        { text: 'Clean refrigerator shelves & toss expired food', done: false }
+      ]
+    },
+    { id: 't23', type: 'waste', chore: 'Recycle Run (Sun)', date: '2027-01-10', assignee: 'Piyush', pts: 1, status: 'scheduled', note: 'Sunday Recycle' },
+    { id: 't24', type: 'deep', chore: 'Bathroom Scrub', date: '2027-01-11', assignee: 'Revanth', pts: 3, status: 'scheduled',
+      checklist: [
+        { text: 'Scrub toilet, sink & mirror', done: false },
+        { text: 'Scrub shower/tub & drain', done: false },
+        { text: 'Mop bathroom floor & restock tissue', done: false }
+      ]
+    },
+    { id: 't25', type: 'waste', chore: 'Trash Run (Tue)', date: '2027-01-12', assignee: 'Prajakta', pts: 1, status: 'scheduled', note: 'If not full, take Recycle instead' },
+    { id: 't26', type: 'deep', chore: 'Living Space & Stairs', date: '2027-01-14', assignee: 'Mamta', pts: 2, status: 'scheduled',
+      checklist: [
+        { text: 'Vacuum/sweep living room & stairs', done: false },
+        { text: 'Wipe coffee table & clear clutter', done: false }
+      ]
+    },
+    { id: 't27', type: 'waste', chore: 'Trash Run (Fri)', date: '2027-01-15', assignee: 'Revanth', pts: 1, status: 'scheduled', note: 'If not full, take Recycle instead' },
+    { id: 't28', type: 'deep', chore: 'Kitchen Clean', date: '2027-01-16', assignee: 'Piyush', pts: 3, status: 'scheduled',
+      checklist: [
+        { text: 'Clean microwave inside & turntable', done: false },
+        { text: 'Scrub sink inside & drain', done: false },
+        { text: 'Wipe stove, counters & backsplash', done: false },
+        { text: 'Clean refrigerator shelves & toss expired food', done: false }
+      ]
+    },
+    { id: 't29', type: 'waste', chore: 'Recycle Run (Sun)', date: '2027-01-17', assignee: 'Prateek', pts: 1, status: 'scheduled', note: 'Sunday Recycle' }
   ]
 };
 
@@ -359,6 +447,54 @@ function flagStillFull(id) {
   toast(`Flagged! Warning sent to ${t.assignee} (+1 Penalty Debt).`);
 }
 
+
+// --- SWAP TURNS ---
+function openSwap(id) {
+  const t = state.turns.find(x => x.id === id);
+  if (!t) return;
+  const others = state.turns.filter(x => x.id !== id && x.assignee !== t.assignee && (x.status === 'due' || x.status === 'scheduled'));
+  const people = state.members.filter(m => m.name !== t.assignee);
+  document.getElementById('modal-body').innerHTML = `
+    <h3 style="font-size:17px;">Swap turn</h3>
+    <p class="muted" style="margin-top:4px;">${t.date} • ${t.chore} • <strong>${t.assignee}</strong> (${t.pts} pt)</p>
+    <p style="font-weight:700; margin-top:16px;">Exchange with another turn</p>
+    <p class="muted">You take theirs, they take yours. Points move with the chore.</p>
+    ${others.length ? others.map(o => `
+      <button class="swap-option" onclick="doSwap('${t.id}', '${o.id}')">
+        <strong>${o.assignee}</strong> — ${o.chore}<br/>
+        <span class="muted">${o.date} • ${o.pts} pt</span>
+      </button>`).join('') : '<p class="muted" style="margin-top:8px;">No other upcoming turns to swap with.</p>'}
+    <p style="font-weight:700; margin-top:18px;">Or just give this turn to</p>
+    <div class="btn-row" style="flex-wrap:wrap;">
+      ${people.map(m => `<button class="btn btn-ghost btn-sm" style="flex:1;" onclick="giveTurn('${t.id}', '${m.name}')">${m.name}</button>`).join('')}
+    </div>
+    <div class="btn-row"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button></div>`;
+  document.getElementById('modal').classList.remove('hidden');
+}
+
+function doSwap(idA, idB) {
+  const a = state.turns.find(x => x.id === idA);
+  const b = state.turns.find(x => x.id === idB);
+  if (!a || !b) return;
+  const personA = a.assignee, personB = b.assignee;
+  a.assignee = personB;
+  b.assignee = personA;
+  a.note = `Swapped: ${personB} takes this, ${personA} takes ${b.chore} on ${b.date}`;
+  b.note = `Swapped: ${personA} takes this, ${personB} takes ${a.chore} on ${a.date}`;
+  saveState(); closeModal(); render();
+  toast(`Swapped! ${personA} ⇄ ${personB}`);
+}
+
+function giveTurn(id, name) {
+  const t = state.turns.find(x => x.id === id);
+  if (!t) return;
+  const from = t.assignee;
+  t.assignee = name;
+  t.note = `Given by ${from} to ${name}`;
+  saveState(); closeModal(); render();
+  toast(`${t.chore} is now ${name}'s turn.`);
+}
+
 function toggleCheck(turnId, idx) {
   const t = state.turns.find(x => x.id === turnId);
   if (!t || !t.checklist) return;
@@ -448,7 +584,8 @@ function render() {
         </div>
         ${wasteBtns}
         <div class="btn-row">
-          <button class="btn btn-ghost" onclick='addToCalendar(${JSON.stringify(myNext)})'>+ Add to Phone Calendar</button>
+          <button class="btn btn-ghost" style="flex:1;" onclick='addToCalendar(${JSON.stringify(myNext)})'>+ Calendar</button>
+          <button class="btn btn-ghost" style="flex:1;" onclick="openSwap('${myNext.id}')">⇄ Swap Turn</button>
         </div>
       </div>`;
   } else {
@@ -492,13 +629,15 @@ function render() {
       ? `<button class="btn btn-danger btn-sm" onclick="flagStillFull('${t.id}')">Still Full!</button>` : '';
     const calBtn = (t.status !== 'done' && t.status !== 'covered_early')
       ? `<button class="btn btn-ghost btn-sm" onclick='addToCalendar(${JSON.stringify(t)})'>Cal</button>` : '';
+    const swapBtn = (t.status === 'due' || t.status === 'scheduled')
+      ? `<button class="btn btn-ghost btn-sm" onclick="openSwap('${t.id}')">⇄ Swap</button>` : '';
 
     return `<div class="turn-item ${isDue ? 'turn-red-border' : ''}">
       <div style="flex:1;">
         <div style="font-size:15px; font-weight:700;">${t.chore}</div>
         <div class="muted">${t.date} • <strong>${t.assignee}</strong> (${t.pts} pt)</div>
       </div>
-      <div style="display:flex; gap:6px; align-items:center;">${statusBadge}${calBtn}${flagBtn}</div>
+      <div style="display:flex; gap:6px; align-items:center;">${statusBadge}${swapBtn}${calBtn}${flagBtn}</div>
     </div>`;
   }).join('');
 
