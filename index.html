@@ -115,7 +115,7 @@
       <h3 style="font-size: 15px; margin-bottom: 6px;">Save App to Your Phone</h3>
       <p class="muted" style="line-height: 1.5;">
         • <strong>iPhone (Safari):</strong> Tap <strong>Share</strong> → <strong>Add to Home Screen</strong>.<br/>
-        • <strong>Android (Chrome):</strong> Tap <strong>⋮ Menu</strong> → <strong>Add to Home screen</strong> / <strong>Install app</strong>.
+        • <strong>Android (Chrome):</strong> Tap <strong>⋮ Menu</strong> → <strong>Add to Home screen</strong> / <strong>Install app</strong>.<br/>• <strong>Sync:</strong> Done, swaps and flags sync to all 5 phones automatically.
       </p>
       <div class="btn-row">
         <button class="btn btn-primary" onclick="downloadAllCalendar()">Add All My Turns to Calendar (.ics)</button>
@@ -307,6 +307,7 @@ function loadState() {
 }
 function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  schedulePush();
 }
 function resetDemo() {
   if (!confirm('Reset schedule back to default 5-roommate setup?')) return;
@@ -768,7 +769,89 @@ function render() {
   `).join('');
 }
 
+
+// --- SUPABASE SYNC (shared house state across phones) ---
+const SUPABASE_URL = 'https://aehdsjfnmcsghthorcog.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_CJcE1pEGmlDKUprK0-09mQ_Aw65iLVA';
+const HOUSE_ID = 'roommates-jc-fair-turns';
+let lastSyncAt = null;
+let pushTimer = null;
+let syncReady = false;
+
+function syncHeaders(extra) {
+  return Object.assign({
+    'apikey': SUPABASE_ANON_KEY,
+    'Authorization': 'Bearer ' + SUPABASE_ANON_KEY,
+    'Content-Type': 'application/json'
+  }, extra || {});
+}
+
+function sharedData() {
+  return { members: state.members, turns: state.turns, swapRequests: state.swapRequests };
+}
+
+async function pullRemote() {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/fair_turns_state?id=eq.${HOUSE_ID}&select=data,updated_at`, { headers: syncHeaders() });
+    if (!res.ok) return null;
+    const rows = await res.json();
+    return rows.length ? rows[0] : null;
+  } catch (e) { return null; }
+}
+
+async function pushRemote() {
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/fair_turns_state`, {
+      method: 'POST',
+      headers: syncHeaders({ 'Prefer': 'resolution=merge-duplicates,return=representation' }),
+      body: JSON.stringify({ id: HOUSE_ID, data: sharedData(), updated_at: new Date().toISOString() })
+    });
+    if (res.ok) {
+      const rows = await res.json();
+      if (rows.length) lastSyncAt = rows[0].updated_at;
+    }
+  } catch (e) {}
+}
+
+function schedulePush() {
+  if (!syncReady) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(pushRemote, 600);
+}
+
+async function initSync() {
+  const remote = await pullRemote();
+  if (remote && remote.data && remote.data.turns) {
+    const me = state.currentUser;
+    state.members = remote.data.members || state.members;
+    state.turns = remote.data.turns;
+    state.swapRequests = remote.data.swapRequests || [];
+    state.currentUser = me;
+    lastSyncAt = remote.updated_at;
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    render();
+  } else {
+    await pushRemote();
+  }
+  syncReady = true;
+  setInterval(async () => {
+    const r = await pullRemote();
+    if (r && r.updated_at && r.updated_at !== lastSyncAt) {
+      const me = state.currentUser;
+      state.members = r.data.members || state.members;
+      state.turns = r.data.turns || state.turns;
+      state.swapRequests = r.data.swapRequests || [];
+      state.currentUser = me;
+      lastSyncAt = r.updated_at;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      render();
+      toast('Updated from the house');
+    }
+  }, 12000);
+}
+
 render();
+initSync();
 </script>
 </body>
 </html>

@@ -38,11 +38,11 @@ Muse edits `index.html`, commits, and pushes to `main`. GitHub Pages redeploys a
 
 Monthly effort target is 40 pts across 4 weeks, 8 pts each. The Balanced badge only shows when the spread is 3 pts or less.
 
-## Current limitation
+## Sync
 
-This version stores state in each phone's browser (`localStorage`). That means marking Done on one phone does not sync to the other phones yet. The schedule itself is the same for everyone, and calendar export (.ics) works per person.
+State syncs across all phones through Supabase (free tier project `fair-turns`, table `fair_turns_state`). Done taps, swap requests, Accept/Decline, Out cover, and flags push to Supabase and refresh on other phones within about 12 seconds. Each phone keeps a local copy so the app still opens offline; your selected name stays on your own phone.
 
-Next step for real multi-user sync and push alarms: connect Supabase (free tier) with households, memberships, chores, chore instances, push subscriptions, and an audit log, plus a scheduled Edge Function for the 6 PM / 7 PM / 9 PM / 10 PM trash reminder ladder.
+Next step for push alarms: Web Push subscriptions plus a scheduled Edge Function for the 6 PM / 7 PM / 9 PM / 10 PM trash reminder ladder.
 
 ## Files
 
