@@ -88,6 +88,7 @@
 
     <!-- MY ACTIVE TURN HERO (IN LITTLE RED IF IT'S MY TURN) -->
     <div id="verify-container"></div>
+    <div class="btn-row"><button class="btn btn-ghost" onclick="shareTodayWhatsApp()">💬 Share Today's Turn to WhatsApp</button></div>
     <div id="hero-container"></div>
 
     <!-- FAIRNESS SCOREBOARD -->
@@ -959,6 +960,17 @@ function clearVacation(name) {
   if (name !== state.currentUser && !managerOnly()) return;
   const m = state.members.find(x => x.name === name);
   if (m) { m.vacation = null; audit(`${name} vacation cleared`); saveState(); render(); }
+}
+
+
+// --- SHARE TODAY TO WHATSAPP ---
+function shareTodayWhatsApp() {
+  const today = new Date().toISOString().slice(0, 10);
+  const due = state.turns.filter(t => t.date === today && t.status !== 'done' && t.status !== 'covered_early');
+  const text = due.length
+    ? due.map(t => `🏠 Hello everyone! Gentle reminder, today's Fair Turn is *${t.assignee}*, ${t.chore}. Whenever you get a chance today, please take care of it and mark Done in the app. Thank you so much! 🙏`).join('\n') + '\nhttps://piyushnandwana.github.io/Roommates-cleaning-app/'
+    : '🏠 Hello everyone! No Fair Turns due today. Thank you all! 🙏';
+  window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
 }
 
 // --- WEEKLY REPORT ---
