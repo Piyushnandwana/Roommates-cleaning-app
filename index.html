@@ -1,512 +1,517 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Diwali Mela 3D - Premium Edition</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Fair Turns" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Fair Turns — Piyush & Roommates</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon.svg" />
   <style>
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body { margin: 0; overflow: hidden; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; user-select: none; background: #020617; touch-action: none; }
-    #canvas-container { width: 100vw; height: 100vh; display: block; position: absolute; inset: 0; }
-    
-    /* Premium HUD */
-    #hud {
-      position: absolute; top: 16px; left: 16px; color: #ffdf79;
-      background: linear-gradient(135deg, rgba(20, 5, 10, 0.85), rgba(5, 2, 5, 0.95));
-      backdrop-filter: blur(8px); padding: 16px 24px; border-radius: 16px; border: 2px solid #d97706;
-      box-shadow: 0 8px 30px rgba(217, 119, 6, 0.35); pointer-events: none; z-index: 20;
+    :root {
+      --bg: #0f172a; --card: #1e293b; --card2: #273549; --border: #334155;
+      --text: #f8fafc; --muted: #94a3b8; --accent: #10b981;
+      --warn: #f59e0b; --danger: #ef4444; --blue: #38bdf8;
     }
-    #hud h2 { margin: 0 0 6px 0; font-size: 18px; color: #fde047; letter-spacing: 1px; text-transform: uppercase; text-shadow: 0 2px 10px rgba(253, 224, 71, 0.5); }
-    #hud p { margin: 4px 0; font-size: 13px; color: #fff; font-weight: 500; }
-    .badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-weight: bold; background: #15803d; color: #bbf7d0; font-size: 11px; }
-
-    /* Controls Hint */
-    #controls-hint {
-      position: absolute; bottom: 20px; left: 20px; background: rgba(0,0,0,0.6); padding: 12px; border-radius: 12px; color: #ccc; font-size: 12px; pointer-events: none; border: 1px solid #444; z-index: 20; line-height: 1.6;
-    }
-    #controls-hint b { color: #fde047; }
-
-    /* Action Bar (Crackers) */
-    #cracker-action-bar { position: absolute; bottom: 20px; right: 20px; display: flex; flex-direction: column; gap: 10px; z-index: 25; display: none; }
-    .action-btn {
-      background: linear-gradient(135deg, #b91c1c, #ea580c); color: #fff; border: 2px solid #fde047;
-      padding: 12px 20px; border-radius: 25px; font-size: 14px; font-weight: bold; cursor: pointer; transition: transform 0.1s;
-      box-shadow: 0 4px 20px rgba(234, 88, 12, 0.6); display: flex; align-items: center; justify-content: center; pointer-events: auto;
-    }
-    .action-btn:hover { transform: scale(1.05); background: linear-gradient(135deg, #ea580c, #f59e0b); }
-    .action-btn.throw { background: linear-gradient(135deg, #4338ca, #6366f1); border-color: #a5b4fc; }
-
-    /* Crosshair */
-    #crosshair { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 16px; height: 16px; border: 2px solid #00ffcc; border-radius: 50%; pointer-events: none; z-index: 50; display: none; }
-    #crosshair::after { content: ''; position: absolute; top: 6px; left: 6px; width: 4px; height: 4px; background: #ff2244; border-radius: 50%; }
-
-    /* Interaction Prompt */
-    #interaction-prompt {
-      position: absolute; bottom: 100px; left: 50%; transform: translateX(-50%);
-      background: rgba(234, 88, 12, 0.95); color: #fff; padding: 12px 32px; font-size: 16px; font-weight: bold; border-radius: 30px;
-      display: none; border: 2px solid #fde047; box-shadow: 0 0 30px rgba(234, 88, 12, 0.8);
-      z-index: 25; pointer-events: auto; cursor: pointer; animation: float 1s infinite alternate; text-transform: uppercase; backdrop-filter: blur(5px);
-    }
-    @keyframes float { from { transform: translateX(-50%) translateY(0); } to { transform: translateX(-50%) translateY(-8px); } }
-
-    #dismount-btn { position: absolute; top: 85px; right: 20px; background: #ef4444; color: #fff; border: 2px solid #fde047; padding: 12px 24px; border-radius: 30px; font-size: 14px; font-weight: bold; cursor: pointer; display: none; z-index: 30; box-shadow: 0 4px 20px rgba(239, 68, 68, 0.6); }
-
-    /* Entry Screen */
-    #spawn-screen { position: absolute; inset: 0; background: rgba(5, 2, 8, 0.95); backdrop-filter: blur(12px); display: flex; justify-content: center; align-items: center; z-index: 200; }
-    .spawn-card { background: rgba(30, 10, 15, 0.95); border: 2px solid #d97706; border-radius: 24px; padding: 40px 30px; width: 380px; text-align: center; color: #fff; box-shadow: 0 0 60px rgba(217, 119, 6, 0.4); }
-    .spawn-card h2 { color: #fde047; margin-top: 0; font-size: 26px; text-shadow: 0 2px 10px rgba(253, 224, 71, 0.4); }
-    .spawn-card input { width: 90%; padding: 14px; margin: 20px 0; border-radius: 12px; border: 2px solid #d97706; background: #000; color: #fff; font-size: 16px; text-align: center; font-weight: 600; outline: none; }
-    .spawn-card button { background: linear-gradient(45deg, #ea580c, #f59e0b); color: #fff; border: none; padding: 14px 24px; border-radius: 12px; font-size: 16px; font-weight: bold; cursor: pointer; width: 95%; text-transform: uppercase; box-shadow: 0 4px 20px rgba(234, 88, 12, 0.5); }
-    .spawn-card button:hover { transform: scale(1.02); }
-
-    /* Modals */
-    .modal { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(30, 10, 15, 0.98); color: #fff; border: 2px solid #d97706; padding: 25px; border-radius: 20px; display: none; z-index: 100; min-width: 340px; text-align: center; backdrop-filter: blur(10px); box-shadow: 0 0 50px rgba(0,0,0,0.8); }
-    .modal h3 { color: #fde047; margin-top: 0; text-transform: uppercase; letter-spacing: 1px; }
-    .modal button { background: #ea580c; color: #fff; border: 1px solid #fde047; padding: 10px 18px; margin: 6px 4px; border-radius: 8px; cursor: pointer; font-weight: bold; }
-    .modal button:hover { background: #fde047; color: #000; }
-    .close-modal { background: #4b5563 !important; border-color: #6b7280 !important; }
-    #audio-notice { font-size: 12px; color: #86efac; margin-top: 15px; }
-
-    #mobile-controls { display: none; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); display: flex; justify-content: center; min-height: 100dvh; }
+    .app { width: 100%; max-width: 480px; padding: env(safe-area-inset-top, 12px) 16px 96px; }
+    h1, h2, h3, p { margin: 0; }
+    .switcher { display: flex; gap: 6px; overflow-x: auto; padding: 10px 0 6px; scrollbar-width: none; }
+    .switcher::-webkit-scrollbar { display: none; }
+    .pill { position: relative; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--card); color: var(--muted); font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; display: flex; align-items: center; gap: 6px; }
+    .pill.active { background: var(--accent); color: #052e16; border-color: var(--accent); }
+    .red-dot { width: 8px; height: 8px; background: var(--danger); border-radius: 50%; display: inline-block; box-shadow: 0 0 0 2px rgba(239,68,68,.35); animation: pulse 1.6s infinite; }
+    @keyframes pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.25); opacity: .75; } }
+    .header { display: flex; justify-content: space-between; align-items: center; padding: 10px 0 14px; }
+    .badge { font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 999px; text-transform: uppercase; letter-spacing: .4px; }
+    .badge-ok { background: rgba(16,185,129,.18); color: var(--accent); }
+    .badge-warn { background: rgba(245,158,11,.18); color: var(--warn); }
+    .badge-red { background: rgba(239,68,68,.2); color: #fca5a5; border: 1px solid rgba(239,68,68,.4); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 16px; margin-bottom: 14px; }
+    .card-red { background: linear-gradient(145deg, rgba(127,29,29,.45), #1e293b); border: 1px solid rgba(239,68,68,.65); }
+    .hero { background: linear-gradient(145deg, #1e293b, #0f2922); border: 1px solid rgba(16,185,129,.45); }
+    .btn { width: 100%; min-height: 48px; border: none; border-radius: 13px; font-size: 15px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; transition: transform .08s; }
+    .btn:active { transform: scale(.98); }
+    .btn-primary { background: var(--accent); color: #052e16; }
+    .btn-warn { background: var(--warn); color: #1c1917; }
+    .btn-ghost { background: var(--card2); color: var(--text); }
+    .btn-danger { background: rgba(239,68,68,.2); color: #fca5a5; border: 1px solid rgba(239,68,68,.4); }
+    .btn-sm { min-height: 36px; font-size: 13px; padding: 0 12px; width: auto; border-radius: 10px; }
+    .btn-row { display: flex; gap: 8px; margin-top: 10px; }
+    .check-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,.06); font-size: 14px; }
+    .check-row:last-child { border-bottom: none; }
+    .check-row input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--accent); }
+    .bar-row { margin-top: 10px; }
+    .bar-top { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+    .bar-bg { height: 8px; background: var(--bg); border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; background: var(--accent); border-radius: 99px; transition: width .3s; }
+    .turn-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); gap: 8px; }
+    .turn-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .turn-red-border { border-left: 3px solid var(--danger); padding-left: 10px; }
+    .nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; background: rgba(15,23,42,.95); backdrop-filter: blur(12px); border-top: 1px solid var(--border); display: flex; padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px)); gap: 10px; z-index: 20; }
+    .nav button { flex: 1; min-height: 46px; border-radius: 12px; border: none; background: transparent; color: var(--muted); font-weight: 700; font-size: 14px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; }
+    .nav button.active { background: var(--card); color: var(--text); }
+    .hidden { display: none !important; }
+    .modal { position: fixed; inset: 0; background: rgba(0,0,0,.78); display: flex; align-items: flex-end; justify-content: center; z-index: 50; }
+    .modal-sheet { width: 100%; max-width: 480px; background: var(--card); border-radius: 24px 24px 0 0; padding: 20px 16px 32px; max-height: 85dvh; overflow-y: auto; }
+    .toast { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); width: calc(100% - 32px); max-width: 448px; background: #1e293b; border: 1px solid var(--accent); color: var(--text); padding: 12px 16px; border-radius: 14px; z-index: 100; font-size: 14px; font-weight: 600; box-shadow: 0 12px 28px rgba(0,0,0,.45); }
+    .muted { color: var(--muted); font-size: 13px; }
   </style>
-
-  <!-- Three.js + Postprocessing + Physics -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/cannon.js/0.6.2/cannon.min.js"></script>
 </head>
 <body>
-  <div id="canvas-container"></div>
-  <div id="crosshair"></div>
+<div class="app">
+  <!-- ROOMMATE SWITCHER (RED DOT SHOWS WHO HAS AN ACTIVE TURN) -->
+  <div class="switcher" id="user-switcher"></div>
 
-  <audio id="audio-mela" loop><source src="https://cdn.pixabay.com/download/audio/2022/01/18/audio_d07a1634f1.mp3" type="audio/mpeg"></audio>
-  <audio id="audio-aarti" loop><source src="https://cdn.pixabay.com/download/audio/2021/10/25/audio_24e07ea37a.mp3" type="audio/mpeg"></audio>
+  <div class="header">
+    <div>
+      <h1 style="font-size: 22px;">Fair Turns</h1>
+      <p class="muted" id="ui-subtitle">5-Roommate House • Tue/Fri Trash & Sun Recycle</p>
+    </div>
+    <span id="ui-fairness-badge" class="badge badge-ok">Balanced</span>
+  </div>
 
-  <div id="spawn-screen">
-    <div class="spawn-card">
-      <h2>🪔 3D Diwali Mela</h2>
-      <p style="color: #a1a1aa; font-size: 14px; margin-bottom: 20px;">Free-Look 360° Camera • Sprint • Rent Stalls • Physics Crackers</p>
-      <input type="text" id="username-input" placeholder="Enter Your Name" maxlength="14" />
-      <button onclick="window.joinMela()">Enter Grand Mela ✨</button>
-      <div id="audio-notice">🔊 Keep volume up for NPC voices!</div>
+  <!-- TAB 1: TODAY & SCHEDULE -->
+  <div id="tab-today">
+    <!-- FAKE-DONE WARNING BANNER -->
+    <div id="warning-container"></div>
+
+    <!-- MY ACTIVE TURN HERO (IN LITTLE RED IF IT'S MY TURN) -->
+    <div id="hero-container"></div>
+
+    <!-- FAIRNESS SCOREBOARD -->
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="font-size: 15px;">This Month's Effort Points</h3>
+        <span class="muted" id="ui-spread">40 pts ÷ 5 = 8 each</span>
+      </div>
+      <div id="fairness-bars"></div>
+    </div>
+
+    <!-- FULL SCHEDULE -->
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <h3 style="font-size: 15px;">House Schedule</h3>
+        <button class="btn btn-ghost btn-sm" onclick="shareWhatsApp()">Share Update</button>
+      </div>
+      <div id="schedule-list"></div>
     </div>
   </div>
 
-  <div id="hud">
-    <h2>🪔 MELA EXPERT</h2>
-    <p>👤 Player: <b id="display-name" style="color:#fff;">-</b></p>
-    <p>🪙 Coins: <span id="coin-count" style="color:#fde047;">100</span></p>
-    <p>🎡 State: <b id="ride-state" style="color:#fde047;">On Foot</b></p>
+  <!-- TAB 2: HOUSE & SAVE TO PHONE -->
+  <div id="tab-house" class="hidden">
+    <div class="card">
+      <h3 style="font-size: 15px; margin-bottom: 6px;">Save App to Your Phone</h3>
+      <p class="muted" style="line-height: 1.5;">
+        • <strong>iPhone (Safari):</strong> Tap <strong>Share</strong> → <strong>Add to Home Screen</strong>.<br/>
+        • <strong>Android (Chrome):</strong> Tap <strong>⋮ Menu</strong> → <strong>Add to Home screen</strong> / <strong>Install app</strong>.
+      </p>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="downloadAllCalendar()">Add All My Turns to Calendar (.ics)</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="font-size: 15px; margin-bottom: 6px;">Chore Rules & Monthly Balance</h3>
+      <div class="turn-item">
+        <div><strong>Trash / Recycle Run</strong><div class="muted">Tue (Trash), Fri (Trash), Sun (Recycle)</div></div>
+        <span class="badge badge-ok">1 pt</span>
+      </div>
+      <div class="turn-item">
+        <div><strong>Kitchen Clean (Weekly)</strong><div class="muted">Microwave inside, sink inside, stove & fridge</div></div>
+        <span class="badge badge-ok">3 pts</span>
+      </div>
+      <div class="turn-item">
+        <div><strong>Bathroom Scrub (Weekly)</strong><div class="muted">Toilet, sink, mirror, shower & mop</div></div>
+        <span class="badge badge-ok">3 pts</span>
+      </div>
+      <div class="turn-item">
+        <div><strong>Living Space & Stairs (2×/mo)</strong><div class="muted">Sweep/vacuum & clear clutter</div></div>
+        <span class="badge badge-ok">2 pts</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3 style="font-size: 15px; margin-bottom: 8px;">Roommates & Debt Status</h3>
+      <div id="roster-list"></div>
+      <div class="btn-row">
+        <button class="btn btn-ghost" onclick="resetDemo()">Reset Demo Data</button>
+      </div>
+    </div>
   </div>
 
-  <div id="controls-hint">
-    <b>🖱️ Left Click + Drag</b>: Look Around<br>
-    <b>⌨️ W,A,S,D</b>: Move<br>
-    <b>🏃 Shift + W</b>: Sprint<br>
-    <b>🎮 E</b>: Interact
+  <!-- BOTTOM NAV -->
+  <div class="nav">
+    <button id="nav-today" class="active" onclick="switchTab('today')">
+      Today & Schedule <span id="nav-red-dot" class="red-dot hidden"></span>
+    </button>
+    <button id="nav-house" onclick="switchTab('house')">House & Save</button>
   </div>
+</div>
 
-  <div id="cracker-action-bar">
-    <button class="action-btn throw" onclick="window.throwBomb()">💣 Throw Bomb</button>
-    <button class="action-btn" onclick="window.burnHere('rocket')">🚀 Sky Rocket</button>
-    <button class="action-btn" onclick="window.burnHere('anar')">🌋 Place Anar</button>
-  </div>
+<!-- MODAL -->
+<div id="modal" class="modal hidden" onclick="if(event.target===this) closeModal()">
+  <div class="modal-sheet" id="modal-body"></div>
+</div>
 
-  <button id="dismount-btn" onclick="window.dismountCurrentRide()">🚪 Dismount Ride</button>
-  <div id="interaction-prompt">Press [E] to Interact</div>
+<div id="toast" class="toast hidden"></div>
 
-  <div id="action-modal" class="modal">
-    <h3 id="modal-title">Action</h3>
-    <div id="modal-body"></div>
-    <br><button class="close-modal" onclick="closeModal()">Close</button>
-  </div>
+<script>
+const STORAGE_KEY = 'fair_turns_5roomies_v2';
 
-  <script>
-    function speakHindi(text) {
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text); u.lang = 'hi-IN'; u.rate = 0.95; u.pitch = 1.1; window.speechSynthesis.speak(u);
+const DEFAULT_DATA = {
+  currentUser: 'Piyush',
+  members: [
+    { name: 'Piyush', role: 'Manager', debt: 0, flagged: false },
+    { name: 'Mamta', role: 'Member', debt: 0, flagged: false },
+    { name: 'Revanth', role: 'Member', debt: 0, flagged: false },
+    { name: 'Prajakta', role: 'Member', debt: 0, flagged: false },
+    { name: 'Prateek', role: 'Member', debt: 0, flagged: false }
+  ],
+  turns: [
+    { id: 't1', type: 'waste', chore: 'Trash Run (Tue)', date: '2026-12-15', assignee: 'Prateek', pts: 1, status: 'done', note: 'Trash emptied' },
+    { id: 't2', type: 'waste', chore: 'Trash Run (Fri)', date: '2026-12-18', assignee: 'Piyush', pts: 1, status: 'due', note: 'If not full, take Recycle instead' },
+    { id: 't3', type: 'deep', chore: 'Kitchen Clean', date: '2026-12-19', assignee: 'Mamta', pts: 3, status: 'due',
+      checklist: [
+        { text: 'Clean microwave inside & turntable', done: false },
+        { text: 'Scrub sink inside & drain', done: false },
+        { text: 'Wipe stove, counters & backsplash', done: false },
+        { text: 'Clean refrigerator shelves & toss expired food', done: false }
+      ]
+    },
+    { id: 't4', type: 'waste', chore: 'Recycle Run (Sun)', date: '2026-12-20', assignee: 'Mamta', pts: 1, status: 'scheduled', note: 'Sunday Recycle' },
+    { id: 't5', type: 'deep', chore: 'Bathroom Scrub', date: '2026-12-21', assignee: 'Revanth', pts: 3, status: 'scheduled',
+      checklist: [
+        { text: 'Scrub toilet, sink & mirror', done: false },
+        { text: 'Scrub shower/tub & drain', done: false },
+        { text: 'Mop bathroom floor & restock tissue', done: false }
+      ]
+    },
+    { id: 't6', type: 'waste', chore: 'Trash Run (Tue)', date: '2026-12-22', assignee: 'Revanth', pts: 1, status: 'scheduled', note: 'If not full, take Recycle instead' },
+    { id: 't7', type: 'deep', chore: 'Living Space & Stairs', date: '2026-12-24', assignee: 'Prajakta', pts: 2, status: 'scheduled',
+      checklist: [
+        { text: 'Vacuum/sweep living room & stairs', done: false },
+        { text: 'Wipe coffee table & clear clutter', done: false }
+      ]
+    },
+    { id: 't8', type: 'waste', chore: 'Trash Run (Fri)', date: '2026-12-25', assignee: 'Prajakta', pts: 1, status: 'scheduled', note: 'If not full, take Recycle instead' },
+    { id: 't9', type: 'waste', chore: 'Recycle Run (Sun)', date: '2026-12-27', assignee: 'Prateek', pts: 1, status: 'scheduled', note: 'Sunday Recycle' }
+  ]
+};
+
+let state = loadState();
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch (e) {}
+  return JSON.parse(JSON.stringify(DEFAULT_DATA));
+}
+function saveState() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+function resetDemo() {
+  if (!confirm('Reset schedule back to default 5-roommate setup?')) return;
+  state = JSON.parse(JSON.stringify(DEFAULT_DATA));
+  saveState();
+  render();
+  toast('Demo reset!');
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(window._t);
+  window._t = setTimeout(() => el.classList.add('hidden'), 3200);
+}
+
+function hasActiveTurn(name) {
+  return state.turns.some(t => t.assignee === name && (t.status === 'due' || t.status === 'flagged'));
+}
+
+function memberIndex(name) {
+  return state.members.findIndex(m => m.name === name);
+}
+
+function nextMemberAfter(name) {
+  const idx = memberIndex(name);
+  return state.members[(idx + 1) % state.members.length].name;
+}
+
+// --- CALENDAR (.ICS) EXPORT ---
+function addToCalendar(turn) {
+  const d = turn.date.replace(/-/g, '');
+  const nextDay = new Date(turn.date + 'T12:00:00');
+  nextDay.setDate(nextDay.getDate() + 1);
+  const dEnd = nextDay.toISOString().slice(0, 10).replace(/-/g, '');
+  const details = turn.checklist ? turn.checklist.map(c => '- ' + c.text).join('\n') : (turn.note || 'Fair Turns chore');
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Fair Turns//Roommates//EN',
+    'BEGIN:VEVENT',
+    `UID:${turn.id}-${d}@fairturns.app`,
+    `DTSTAMP:${d}T120000Z`,
+    `DTSTART;VALUE=DATE:${d}`,
+    `DTEND;VALUE=DATE:${dEnd}`,
+    `SUMMARY:Fair Turns: ${turn.chore} (${turn.assignee})`,
+    `DESCRIPTION:${details} (${turn.pts} pts)`,
+    'END:VEVENT',
+    'END:VCALENDAR'
+  ].join('\r\n');
+  triggerDownload(ics, `fair-turns-${turn.date}.ics`);
+  toast(`Calendar invite saved for ${turn.chore}!`);
+}
+
+function downloadAllCalendar() {
+  const mine = state.turns.filter(t => t.assignee === state.currentUser && t.status !== 'done' && t.status !== 'covered_early');
+  if (!mine.length) return toast('No upcoming turns to add.');
+  const events = mine.map(turn => {
+    const d = turn.date.replace(/-/g, '');
+    const nextDay = new Date(turn.date + 'T12:00:00');
+    nextDay.setDate(nextDay.getDate() + 1);
+    const dEnd = nextDay.toISOString().slice(0, 10).replace(/-/g, '');
+    const details = turn.checklist ? turn.checklist.map(c => '- ' + c.text).join('\n') : (turn.note || 'Fair Turns chore');
+    return [
+      'BEGIN:VEVENT',
+      `UID:${turn.id}-${d}@fairturns.app`,
+      `DTSTAMP:${d}T120000Z`,
+      `DTSTART;VALUE=DATE:${d}`,
+      `DTEND;VALUE=DATE:${dEnd}`,
+      `SUMMARY:Fair Turns: ${turn.chore} (${turn.assignee})`,
+      `DESCRIPTION:${details} (${turn.pts} pts)`,
+      'END:VEVENT'
+    ].join('\r\n');
+  }).join('\r\n');
+  const ics = `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Fair Turns//Roommates//EN\r\n${events}\r\nEND:VCALENDAR`;
+  triggerDownload(ics, `fair-turns-${state.currentUser.toLowerCase()}.ics`);
+  toast(`Saved ${mine.length} turns to calendar!`);
+}
+
+function triggerDownload(content, filename) {
+  const blob = new Blob([content], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+
+// --- ACTIONS ---
+function completeTurn(id, mode = 'normal') {
+  const t = state.turns.find(x => x.id === id);
+  if (!t) return;
+  if (mode === 'recycle_instead' || mode === 'both') {
+    t.status = 'done';
+    t.pts = mode === 'both' ? 2 : 1;
+    t.note = mode === 'both' ? 'Took BOTH Trash & Recycle (+2 pts)' : 'Trash not full → Took Recycle instead (+1 pt)';
+    // Clear next Sunday Recycle and shift its assignee forward to next Trash run
+    const sunTurn = state.turns.find(x => x.type === 'waste' && x.date > t.date && x.chore.includes('Recycle') && x.status === 'scheduled');
+    if (sunTurn) {
+      const displaced = sunTurn.assignee;
+      sunTurn.status = 'covered_early';
+      sunTurn.note = `Covered early by ${t.assignee}`;
+      const nextTrash = state.turns.find(x => x.type === 'waste' && x.date > sunTurn.date && x.status === 'scheduled');
+      if (nextTrash) {
+        nextTrash.assignee = displaced;
+        nextTrash.note = `Shifted forward from Sunday Recycle`;
       }
     }
+    toast(mode === 'both' ? 'Logged BOTH (+2 pts)! Sunday Recycle cleared.' : 'Logged Recycle! Sunday Recycle cleared & shifted.');
+  } else {
+    t.status = 'done';
+    t.note = 'Completed on time';
+    const m = state.members.find(x => x.name === t.assignee);
+    if (m) m.flagged = false;
+    toast(`${t.chore} marked Done!`);
+  }
+  saveState(); render();
+}
 
-    /* =========================================================================
-       1. CANNON-ES PHYSICS WORLD (Frictionless Base)
-       ========================================================================= */
-    const world = new CANNON.World(); world.gravity.set(0, -15, 0); 
-    const physMat = new CANNON.Material(); const contactMat = new CANNON.ContactMaterial(physMat, physMat, { friction: 0.0, restitution: 0.0 }); world.addContactMaterial(contactMat);
-    const groundBody = new CANNON.Body({ mass: 0, shape: new CANNON.Plane(), material: physMat }); groundBody.quaternion.setFromAxisAngle(new CANNON.Vec3(1, 0, 0), -Math.PI / 2); world.addBody(groundBody);
+function markOut(id) {
+  const t = state.turns.find(x => x.id === id);
+  if (!t) return;
+  const outPerson = t.assignee;
+  const coverPerson = nextMemberAfter(outPerson);
+  const m = state.members.find(x => x.name === outPerson);
+  if (m) m.debt += 1;
+  t.assignee = coverPerson;
+  t.note = `Covering for ${outPerson} (owes 2x next week)`;
+  saveState(); render();
+  toast(`${outPerson} marked Out (+1 Debt). ${coverPerson} covers!`);
+}
 
-    function addStaticCollider(x, z, width, depth) {
-      world.addBody(new CANNON.Body({ mass: 0, shape: new CANNON.Box(new CANNON.Vec3(width/2, 5, depth/2)), position: new CANNON.Vec3(x, 2.5, z) }));
-    }
-    addStaticCollider(-20, -5, 6, 4); addStaticCollider(20, -5, 6, 4); 
-    addStaticCollider(-20, 15, 6, 4); addStaticCollider(20, 15, 6, 4); 
-    addStaticCollider(0, -26, 16, 12); addStaticCollider(26, 15, 10, 10); 
+function flagStillFull(id) {
+  const t = state.turns.find(x => x.id === id);
+  if (!t) return;
+  t.status = 'flagged';
+  t.pts = 0;
+  const m = state.members.find(x => x.name === t.assignee);
+  if (m) { m.debt += 1; m.flagged = true; }
+  saveState(); render();
+  toast(`Flagged! Warning sent to ${t.assignee} (+1 Penalty Debt).`);
+}
 
-    /* =========================================================================
-       2. THREE.JS SCENE SETUP & BLOOM
-       ========================================================================= */
-    const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0x0a1128, 0.012);
-    const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 1000);
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-    renderer.setSize(window.innerWidth, window.innerHeight); renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); renderer.shadowMap.enabled = true;
-    document.getElementById('canvas-container').appendChild(renderer.domElement);
+function toggleCheck(turnId, idx) {
+  const t = state.turns.find(x => x.id === turnId);
+  if (!t || !t.checklist) return;
+  t.checklist[idx].done = !t.checklist[idx].done;
+  saveState(); render();
+}
 
-    const renderScene = new THREE.RenderPass(scene, camera);
-    const bloomPass = new THREE.UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.4, 0.5, 0.8);
-    const composer = new THREE.EffectComposer(renderer); composer.addPass(renderScene); composer.addPass(bloomPass);
+function switchUser(name) {
+  state.currentUser = name;
+  saveState(); render();
+}
 
-    scene.add(new THREE.AmbientLight(0x2a1a1a, 1.2));
-    const moonLight = new THREE.DirectionalLight(0x7c93c4, 0.6); moonLight.position.set(0, 80, -100); moonLight.castShadow = true; scene.add(moonLight);
+function switchTab(tab) {
+  document.getElementById('tab-today').classList.toggle('hidden', tab !== 'today');
+  document.getElementById('tab-house').classList.toggle('hidden', tab !== 'house');
+  document.getElementById('nav-today').classList.toggle('active', tab === 'today');
+  document.getElementById('nav-house').classList.toggle('active', tab === 'house');
+}
 
-    const giantMoon = new THREE.Mesh(new THREE.SphereGeometry(14, 32, 32), new THREE.MeshBasicMaterial({ color: 0xfffbea })); giantMoon.position.set(0, 85, -130); scene.add(giantMoon);
-    const moonGlow = new THREE.PointLight(0x7c93c4, 2, 200); moonGlow.position.set(0, 80, -120); scene.add(moonGlow);
+function shareWhatsApp() {
+  const lines = ['*Fair Turns Update*'];
+  state.turns.filter(t => t.status !== 'done' && t.status !== 'covered_early').slice(0, 6).forEach(t => {
+    lines.push(`• ${t.date} — ${t.chore}: *${t.assignee}* (${t.pts} pts)`);
+  });
+  const text = lines.join('\n');
+  if (navigator.share) navigator.share({ title: 'Fair Turns', text });
+  else { navigator.clipboard.writeText(text); toast('Summary copied for WhatsApp!'); }
+}
 
-    /* =========================================================================
-       3. 3RD-PERSON DRAG-TO-LOOK CAMERA RIG
-       ========================================================================= */
-    const CameraOrbit = { theta: Math.PI, phi: Math.PI/3, radius: 14, isDragging: false, lastX: 0, lastY: 0 };
-    const raycaster = new THREE.Raycaster(); const mouse = new THREE.Vector2();
+function closeModal() { document.getElementById('modal').classList.add('hidden'); }
 
-    const container = document.getElementById('canvas-container');
-    container.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('#hud') || e.target.closest('#cracker-action-bar') || e.target.closest('#dismount-btn') || e.target.closest('#controls-hint')) return;
-      if (LocalPlayer.currentGame === 'balloons') {
-        mouse.x = (e.clientX / window.innerWidth) * 2 - 1; mouse.y = -(e.clientY / window.innerHeight) * 2 + 1; raycaster.setFromCamera(mouse, camera);
-        const intersects = raycaster.intersectObjects(targetBalloons); if (intersects.length > 0) popBalloon(intersects[0].object); return;
-      }
-      CameraOrbit.isDragging = true; CameraOrbit.lastX = e.clientX; CameraOrbit.lastY = e.clientY;
-    });
-    window.addEventListener('pointermove', (e) => {
-      if (!CameraOrbit.isDragging) return;
-      CameraOrbit.theta -= (e.clientX - CameraOrbit.lastX) * 0.006;
-      CameraOrbit.phi = Math.max(0.1, Math.min(Math.PI / 2.1, CameraOrbit.phi + (e.clientY - CameraOrbit.lastY) * 0.005));
-      CameraOrbit.lastX = e.clientX; CameraOrbit.lastY = e.clientY;
-    });
-    window.addEventListener('pointerup', () => { CameraOrbit.isDragging = false; });
-    window.addEventListener('wheel', (e) => { CameraOrbit.radius = Math.max(5, Math.min(25, CameraOrbit.radius + e.deltaY * 0.015)); }, { passive: true });
+// --- RENDER ---
+function render() {
+  const me = state.currentUser;
+  const meObj = state.members.find(m => m.name === me);
 
-    /* =========================================================================
-       4. DUSTY GROUND, FAIRY LIGHTS & PATHS
-       ========================================================================= */
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshStandardMaterial({ color: 0x3d2314, roughness: 1.0 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-    const pathMat = new THREE.MeshStandardMaterial({ color: 0x543822, roughness: 1.0 });
-    const mainPath = new THREE.Mesh(new THREE.PlaneGeometry(16, 120), pathMat); mainPath.rotation.x = -Math.PI / 2; mainPath.position.y = 0.02; scene.add(mainPath);
-    const crossPath = new THREE.Mesh(new THREE.PlaneGeometry(120, 16), pathMat); crossPath.rotation.x = -Math.PI / 2; crossPath.position.y = 0.02; scene.add(crossPath);
+  // Switcher with little red dot on anyone who has an active/due/flagged turn
+  document.getElementById('user-switcher').innerHTML = state.members.map(m => {
+    const active = hasActiveTurn(m.name);
+    return `<button class="pill ${m.name === me ? 'active' : ''}" onclick="switchUser('${m.name}')">
+      ${active ? '<span class="red-dot"></span>' : ''}${m.name}${m.role === 'Manager' ? ' ★' : ''}
+    </button>`;
+  }).join('');
 
-    function createStringLights(startX, startZ, endX, endZ) {
-      const points = []; const dist = Math.hypot(endX - startX, endZ - startZ);
-      for(let i=0; i<=10; i++) {
-        const t = i/10; const x = startX + (endX - startX) * t; const z = startZ + (endZ - startZ) * t; const y = 7 - Math.sin(t * Math.PI) * 1.5;
-        points.push(new THREE.Vector3(x, y, z));
-        if (i > 0 && i < 10) { const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffdd44 })); bulb.position.set(x, y, z); scene.add(bulb); }
-      }
-      scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(points), new THREE.LineBasicMaterial({ color: 0x111 })));
-    }
-    createStringLights(-20, 15, 20, 15); createStringLights(-20, -5, 20, -5); createStringLights(-20, 15, -20, -5); createStringLights(20, 15, 20, -5);
+  document.getElementById('nav-red-dot').classList.toggle('hidden', !hasActiveTurn(me));
 
-    /* =========================================================================
-       5. LAKSHMI-GANESHA TEMPLE
-       ========================================================================= */
-    const templeGroup = new THREE.Group(); templeGroup.position.set(0, 0, -26);
-    const plinth = new THREE.Mesh(new THREE.BoxGeometry(16, 1.2, 12), new THREE.MeshStandardMaterial({ color: 0x8b7d6b })); plinth.position.y = 0.6; templeGroup.add(plinth);
-    const pMat = new THREE.MeshStandardMaterial({ color: 0x8b4513, roughness: 0.9 });
-    for (let x of [-6, 6]) { for (let z of [-4, 4]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 6), pMat); p.position.set(x, 3.6, z); templeGroup.add(p); } }
-    const dome = new THREE.Mesh(new THREE.ConeGeometry(7, 5.5, 8), new THREE.MeshStandardMaterial({ color: 0xa0522d })); dome.position.y = 9; templeGroup.add(dome);
+  // Warning banner if flagged
+  const flaggedTurns = state.turns.filter(t => t.assignee === me && t.status === 'flagged');
+  document.getElementById('warning-container').innerHTML = flaggedTurns.map(t => `
+    <div class="card card-red">
+      <div class="badge badge-red" style="margin-bottom:6px;">FLAGGED — STILL FULL</div>
+      <p style="font-size:14px; font-weight:700; line-height:1.4;">
+        You didn't throw the trash! Please don't do that and keep the house clean, you stupid.
+      </p>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="completeTurn('${t.id}', 'normal')">I Actually Took It Out Now</button>
+      </div>
+    </div>
+  `).join('');
 
-    const idolMat = new THREE.MeshStandardMaterial({ color: 0xffaa00, metalness: 0.5 });
-    const lakshmiGroup = new THREE.Group(); lakshmiGroup.position.set(-2, 2.2, -1);
-    lakshmiGroup.add(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.8, 1.6, 16), idolMat));
-    const haloL = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.08, 12, 32), new THREE.MeshBasicMaterial({ color: 0xffea00 })); haloL.position.set(0, 1.0, -0.2); lakshmiGroup.add(haloL);
-    templeGroup.add(lakshmiGroup);
+  // Hero card: my next active or upcoming turn
+  const myNext = state.turns.find(t => t.assignee === me && (t.status === 'due' || t.status === 'scheduled'));
+  const hero = document.getElementById('hero-container');
+  if (myNext) {
+    const isDue = myNext.status === 'due';
+    const checkHtml = myNext.checklist ? `<div style="margin:10px 0;">` + myNext.checklist.map((c, i) => `
+      <label class="check-row"><input type="checkbox" ${c.done ? 'checked' : ''} onchange="toggleCheck('${myNext.id}', ${i})" /><span>${c.text}</span></label>
+    `).join('') + `</div>` : '';
+    const wasteBtns = myNext.type === 'waste' && myNext.chore.includes('Trash') ? `
+      <div class="btn-row">
+        <button class="btn btn-ghost btn-sm" style="flex:1;" onclick="completeTurn('${myNext.id}', 'recycle_instead')">Not Full → Recycle (+1)</button>
+        <button class="btn btn-ghost btn-sm" style="flex:1;" onclick="completeTurn('${myNext.id}', 'both')">Took BOTH (+2)</button>
+      </div>` : '';
 
-    const ganeshaGroup = new THREE.Group(); ganeshaGroup.position.set(2, 2.2, -1);
-    ganeshaGroup.add(new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.9, 1.4, 16), idolMat));
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, 0.8, 8), idolMat); trunk.position.set(0, 0.5, 0.4); trunk.rotation.x = Math.PI / 4; ganeshaGroup.add(trunk);
-    const haloG = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.08, 12, 32), new THREE.MeshBasicMaterial({ color: 0xffea00 })); haloG.position.set(0, 1.0, -0.2); ganeshaGroup.add(haloG);
-    templeGroup.add(ganeshaGroup);
+    hero.innerHTML = `
+      <div class="card ${isDue ? 'card-red' : 'hero'}">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span class="badge ${isDue ? 'badge-red' : 'badge-ok'}">${isDue ? '● YOUR TURN NOW' : 'UPCOMING TURN'}</span>
+          <span class="muted">${myNext.pts} pt${myNext.pts > 1 ? 's' : ''}</span>
+        </div>
+        <h2 style="font-size:22px; margin:8px 0 2px;">${myNext.chore}</h2>
+        <p class="muted">${myNext.date} • ${myNext.note || ''}</p>
+        ${checkHtml}
+        <div class="btn-row">
+          <button class="btn btn-primary" onclick="completeTurn('${myNext.id}', 'normal')">Mark Done</button>
+          <button class="btn btn-warn" style="max-width:110px;" onclick="markOut('${myNext.id}')">I'm Out</button>
+        </div>
+        ${wasteBtns}
+        <div class="btn-row">
+          <button class="btn btn-ghost" onclick='addToCalendar(${JSON.stringify(myNext)})'>+ Add to Phone Calendar</button>
+        </div>
+      </div>`;
+  } else {
+    hero.innerHTML = `<div class="card"><p class="muted" style="text-align:center;">You're all caught up, ${me}!</p></div>`;
+  }
 
-    // Daan Patra (Donation Box)
-    const daanPatra = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.5, 1.2), new THREE.MeshStandardMaterial({ color: 0xb91c1c }));
-    daanPatra.position.set(5, 1.9, 4); templeGroup.add(daanPatra);
+  // Fairness bars
+  const totals = state.members.map(m => ({
+    ...m,
+    pts: state.turns.filter(t => t.assignee === m.name && t.status !== 'covered_early').reduce((s, t) => s + t.pts, 0)
+  }));
+  const maxPts = Math.max(1, ...totals.map(t => t.pts));
+  const minPts = Math.min(...totals.map(t => t.pts));
+  document.getElementById('ui-fairness-badge').textContent = (maxPts - minPts) <= 3 ? 'Balanced' : 'Rebalance';
+  document.getElementById('ui-fairness-badge').className = 'badge ' + ((maxPts - minPts) <= 3 ? 'badge-ok' : 'badge-warn');
+  document.getElementById('ui-spread').textContent = `Spread: ${maxPts - minPts} pt`;
 
-    const mandirLight = new THREE.PointLight(0xff7700, 4, 30); mandirLight.position.set(0, 4, 0); templeGroup.add(mandirLight);
-    scene.add(templeGroup);
+  document.getElementById('fairness-bars').innerHTML = totals.map(t => `
+    <div class="bar-row">
+      <div class="bar-top">
+        <span>${hasActiveTurn(t.name) ? '<span class="red-dot" style="margin-right:6px;"></span>' : ''}${t.name}${t.debt ? ` <span class="badge badge-red">${t.debt} debt</span>` : ''}</span>
+        <strong>${t.pts} pts</strong>
+      </div>
+      <div class="bar-bg"><div class="bar-fill" style="width:${Math.round((t.pts / maxPts) * 100)}%"></div></div>
+    </div>
+  `).join('');
 
-    /* =========================================================================
-       6. WOODEN SHOPS, PANDAALS & "APNA STALL"
-       ========================================================================= */
-    function createBanner(text, bgCol) {
-      const c = document.createElement('canvas'); c.width = 512; c.height = 128; const ctx = c.getContext('2d');
-      ctx.fillStyle = bgCol; ctx.fillRect(0,0,512,128); ctx.lineWidth = 6; ctx.strokeStyle = '#ffd700'; ctx.strokeRect(4,4,504,120);
-      ctx.fillStyle = '#ffea79'; ctx.font = 'bold 36px Segoe UI'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, 256, 64);
-      return new THREE.CanvasTexture(c);
-    }
-    function createStripedTent(color1, color2) {
-      const c = document.createElement('canvas'); c.width = 256; c.height = 256; const ctx = c.getContext('2d');
-      for(let i=0; i<256; i+=32) { ctx.fillStyle = (i/32)%2===0 ? color1 : color2; ctx.fillRect(i, 0, 32, 256); }
-      return new THREE.CanvasTexture(c);
-    }
+  // Schedule list
+  document.getElementById('schedule-list').innerHTML = state.turns.map(t => {
+    const isDue = t.status === 'due' || t.status === 'flagged';
+    const statusBadge = t.status === 'done'
+      ? `<span class="badge badge-ok">DONE</span>`
+      : t.status === 'covered_early'
+      ? `<span class="badge badge-warn">COVERED</span>`
+      : t.status === 'flagged'
+      ? `<span class="badge badge-red">FLAGGED</span>`
+      : t.status === 'due'
+      ? `<span class="badge badge-red">DUE</span>`
+      : `<span class="muted">${t.date.slice(5)}</span>`;
+    const flagBtn = (t.type === 'waste' && t.status === 'done' && t.assignee !== me)
+      ? `<button class="btn btn-danger btn-sm" onclick="flagStillFull('${t.id}')">Still Full!</button>` : '';
+    const calBtn = (t.status !== 'done' && t.status !== 'covered_early')
+      ? `<button class="btn btn-ghost btn-sm" onclick='addToCalendar(${JSON.stringify(t)})'>Cal</button>` : '';
 
-    function buildRusticShop(x, z, name, color1, color2) {
-      const shop = new THREE.Group(); shop.position.set(x, 0, z);
-      const woodMat = new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 1.0 });
-      for (let px of [-2.5, 2.5]) { for (let pz of [-1.5, 1.5]) { const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 4), woodMat); pole.position.set(px, 2, pz); shop.add(pole); } }
-      const tentMat = new THREE.MeshStandardMaterial({ map: createStripedTent(color1, color2), side: THREE.DoubleSide });
-      const awning = new THREE.Mesh(new THREE.PlaneGeometry(6, 4.5), tentMat); awning.position.set(0, 4.5, 0); awning.rotation.x = -Math.PI / 2.5; shop.add(awning);
-      const desk = new THREE.Mesh(new THREE.BoxGeometry(5.5, 1.2, 1.8), woodMat); desk.position.set(0, 0.6, 1.0); shop.add(desk);
-      const light = new THREE.PointLight(0xff9900, 2, 15); light.position.set(0, 3.5, 0); shop.add(light);
-      const banner = new THREE.Mesh(new THREE.PlaneGeometry(5, 1.2), new THREE.MeshBasicMaterial({ map: createBanner(name, '#4a0000'), transparent: true })); banner.position.set(0, 5.5, 1); shop.add(banner);
-      
-      const npc = new THREE.Group();
-      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.35, 0.9, 12), new THREE.MeshStandardMaterial({ color: 0x8b0000 })); torso.position.y = 0.45; npc.add(torso);
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 16), new THREE.MeshStandardMaterial({ color: 0xdfa07a })); head.position.y = 1.1; npc.add(head);
-      npc.position.set(0, 0.2, -0.5); shop.add(npc);
-      scene.add(shop); return shop;
-    }
+    return `<div class="turn-item ${isDue ? 'turn-red-border' : ''}">
+      <div style="flex:1;">
+        <div style="font-size:15px; font-weight:700;">${t.chore}</div>
+        <div class="muted">${t.date} • <strong>${t.assignee}</strong> (${t.pts} pt)</div>
+      </div>
+      <div style="display:flex; gap:6px; align-items:center;">${statusBadge}${calBtn}${flagBtn}</div>
+    </div>`;
+  }).join('');
 
-    buildRusticShop(-20, -5, "🎆 Patakha Shop", '#b91c1c', '#fef08a');
-    buildRusticShop(20, -5, "🍬 Mithai Shop", '#047857', '#fef08a');
-    buildRusticShop(-20, 15, "🎈 Balloon Shoot", '#1d4ed8', '#fef08a');
-    buildRusticShop(20, 15, "🏬 Apna Stall (Rent)", '#6b21a8', '#fef08a');
+  // Roster
+  document.getElementById('roster-list').innerHTML = state.members.map(m => `
+    <div class="turn-item">
+      <span><strong>${m.name}</strong> <span class="muted">(${m.role})</span></span>
+      <span class="badge ${m.debt ? 'badge-red' : 'badge-ok'}">${m.debt ? m.debt + ' Debt (2x next wk)' : 'Even'}</span>
+    </div>
+  `).join('');
+}
 
-    // Balloon Game Targets
-    const targetBalloons = [];
-    function respawnBalloons() {
-      targetBalloons.forEach(b => scene.remove(b)); targetBalloons.length = 0;
-      const bColors = [0xef4444, 0x3b82f6, 0x10b981, 0xf59e0b];
-      for(let bx = -22; bx <= -18; bx += 1) {
-        for(let by = 1.5; by <= 3.5; by += 1) {
-          const balloon = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 16), new THREE.MeshStandardMaterial({ color: bColors[Math.floor(Math.random()*bColors.length)], roughness: 0.2 }));
-          balloon.position.set(bx, by, 14.5); scene.add(balloon); targetBalloons.push(balloon);
-        }
-      }
-    }
-    respawnBalloons();
-
-    function popBalloon(balloonMesh) {
-      scene.remove(balloonMesh); const index = targetBalloons.indexOf(balloonMesh); if (index > -1) targetBalloons.splice(index, 1);
-      spawnSparks(new THREE.Vector3().copy(balloonMesh.getWorldPosition(new THREE.Vector3())), 10, 0xffffff, 0.1);
-      LocalPlayer.coins += 5; document.getElementById('coin-count').innerText = LocalPlayer.coins;
-      if (targetBalloons.length === 0) { speakHindi("Wah bhaiya! Ye lo pachas extra coin!"); LocalPlayer.coins += 50; document.getElementById('coin-count').innerText = LocalPlayer.coins; setTimeout(respawnBalloons, 2000); }
-    }
-
-    /* =========================================================================
-       7. WOODEN RUSTIC FERRIS WHEEL (JHOOLA)
-       ========================================================================= */
-    const ferrisGroup = new THREE.Group(); ferrisGroup.position.set(26, 0, 25);
-    const woodMat = new THREE.MeshStandardMaterial({ color: 0x4a2e15, roughness: 1.0 }); 
-    const leg1 = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.4, 16), woodMat); leg1.position.set(-2.5, 8, -2.5); leg1.rotation.z = -0.2; ferrisGroup.add(leg1);
-    const leg2 = leg1.clone(); leg2.position.x = 2.5; leg2.rotation.z = 0.2; ferrisGroup.add(leg2);
-
-    const wheelRotator = new THREE.Group(); wheelRotator.position.set(0, 13.5, 0);
-    const outerRing = new THREE.Mesh(new THREE.TorusGeometry(8, 0.2, 12, 32), woodMat); wheelRotator.add(outerRing);
-
-    const ferrisGondolas = [];
-    const gondolaMat = new THREE.MeshStandardMaterial({ color: 0x8b4513, roughness: 0.9 });
-    for (let i = 0; i < 8; i++) {
-      const rad = (i * Math.PI * 2) / 8;
-      const spoke = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 16), woodMat); spoke.rotation.z = rad; wheelRotator.add(spoke);
-      const podGroup = new THREE.Group(); podGroup.position.set(Math.cos(rad) * 8, Math.sin(rad) * 8, 0);
-      const podMesh = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 1.6), gondolaMat); 
-      podGroup.add(podMesh); wheelRotator.add(podGroup); ferrisGondolas.push({ group: podGroup });
-    }
-    ferrisGroup.add(wheelRotator); scene.add(ferrisGroup);
-
-    /* =========================================================================
-       8. PLAYER AVATAR
-       ========================================================================= */
-    const LocalPlayer = { id: "usr_" + Math.floor(Math.random() * 100000), name: "Player", coins: 100, meshGroup: null, body: null, limbs: {}, walkCycle: 0, currentRide: null };
-
-    function createNameplate(text) {
-      const c = document.createElement('canvas'); c.width = 256; c.height = 64; const ctx = c.getContext('2d');
-      ctx.fillStyle = 'rgba(12, 5, 24, 0.88)'; ctx.fillRect(10, 8, 236, 48); ctx.lineWidth = 3; ctx.strokeStyle = '#fde047'; ctx.strokeRect(10, 8, 236, 48);
-      ctx.fillStyle = '#ffffff'; ctx.font = 'bold 22px Segoe UI'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, 128, 32);
-      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false }));
-      sprite.scale.set(3, 0.75, 1); sprite.position.y = 3.3; return sprite;
-    }
-
-    function buildArticulatedAvatar(name) {
-      const group = new THREE.Group(); const limbs = {};
-      const skinMat = new THREE.MeshStandardMaterial({ color: 0xdfa07a, roughness: 0.6 });
-      const kurtaMat = new THREE.MeshStandardMaterial({ color: 0xca8a04, roughness: 0.8 }); 
-      const pyjamaMat = new THREE.MeshStandardMaterial({ color: 0xfdfcf7, roughness: 0.8 });
-
-      const torsoPivot = new THREE.Group(); torsoPivot.position.y = 1.45; group.add(torsoPivot);
-      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.44, 1.28, 16), kurtaMat); torso.castShadow = true; torsoPivot.add(torso); limbs.torsoPivot = torsoPivot;
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 16, 16), skinMat); head.position.y = 0.8; torsoPivot.add(head);
-      const pagri = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.12, 12, 24), new THREE.MeshStandardMaterial({ color: 0xb91c1c })); pagri.position.y = 1.0; pagri.rotation.x = Math.PI/2; torsoPivot.add(pagri);
-
-      function createArm(isLeft) { const pivot = new THREE.Group(); pivot.position.set(isLeft?-0.48:0.48, 0.45, 0); const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.08, 0.72, 12), kurtaMat); arm.position.y = -0.36; pivot.add(arm); torsoPivot.add(pivot); return pivot; }
-      limbs.armL = createArm(true); limbs.armR = createArm(false);
-      function createLeg(isLeft) { const pivot = new THREE.Group(); pivot.position.set(isLeft?-0.22:0.22, 0.88, 0); const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.09, 0.88, 12), pyjamaMat); leg.position.y = -0.44; pivot.add(leg); group.add(pivot); return pivot; }
-      limbs.legL = createLeg(true); limbs.legR = createLeg(false);
-
-      group.add(createNameplate(name));
-      return { group, limbs };
-    }
-
-    /* =========================================================================
-       9. HOTSPOTS & MODALS
-       ========================================================================= */
-    const HOTSPOTS = [
-      { id: "patakha", name: "🎆 Patakha Wala", pos: [-20, 0, -4.5], range: 6.0, action: () => showCrackerModal() },
-      { id: "mithai", name: "🍬 Mithai Wala", pos: [20, 0, -4.5], range: 6.0, action: () => showMithaiModal() },
-      { id: "ferris", name: "🎡 Ride Jhoola (10 Coins)", pos: [26, 0, 25], range: 6.0, action: () => boardFerrisWheel() },
-      { id: "balloon_game", name: "🎈 Play Balloon Shooting", pos: [-20, 0, 15], range: 6.0, action: () => window.startBalloonGame() },
-      { id: "apna_stall", name: "🏬 Apna Stall (Rent Area)", pos: [20, 0, 15], range: 6.0, action: () => showStallModal() },
-      { id: "temple_aarti", name: "🪔 Mandir Aarti", pos: [0, 0, -24], range: 7.0, action: () => startAartiRitual() },
-      { id: "daan_patra", name: "💸 Daan Patra (Donate 5 Coins)", pos: [5, 0, -20], range: 4.0, action: () => donateCoins() }
-    ];
-
-    const modal = document.getElementById('action-modal'); const modalTitle = document.getElementById('modal-title'); const modalBody = document.getElementById('modal-body');
-    function openModal(title, html) { modalTitle.innerText = title; modalBody.innerHTML = html; modal.style.display = 'block'; }
-    function closeModal() { modal.style.display = 'none'; }
-
-    function showCrackerModal() { speakHindi("Haan bhaiya, kaunsa patakha loge?"); openModal("🎆 Patakha", `<button onclick="window.burnHere('rocket'); closeModal();">🚀 Rocket</button><button onclick="window.burnHere('chakri'); closeModal();">🌀 Chakri</button><button onclick="window.throwBomb(); closeModal();">💣 Sutli Bomb</button>`); }
-    function showMithaiModal() { speakHindi("Bhaiya kaunsi mithai chahiye?"); openModal("🍬 Mithai", `<button onclick="speakHindi('Ye lijiye Kaju Katli'); closeModal();">💎 Kaju Katli</button><button onclick="speakHindi('Ye lijiye garam Gulab Jamun'); closeModal();">🍯 Gulab Jamun</button>`); }
-    function showStallModal() { speakHindi("Apni dukaan lagana chahte ho?"); openModal("🏬 Apna Stall", `<p>Rent this stall to promote your brand!</p><button onclick="alert('Contact Admin to Rent Setup'); closeModal();">💼 Rent Stall (500 Coins)</button>`); }
-
-    function boardFerrisWheel() { speakHindi("Haan bhaiya, ticket kahan hai? 10 coin do."); openModal("🎡 Giant Jhoola", `<button onclick="window.payForJhoola()">🎫 Pay 10 Coins & Ride</button>`); }
-    window.payForJhoola = () => { if (LocalPlayer.coins >= 10) { LocalPlayer.coins -= 10; document.getElementById('coin-count').innerText = LocalPlayer.coins; speakHindi("Chalo baitho aaram se."); LocalPlayer.currentRide = 'ferris'; document.getElementById('dismount-btn').style.display = 'block'; closeModal(); } else { speakHindi("Arre bhaiya, paise toh poore do."); alert("Not enough coins!"); closeModal(); } };
-    window.dismountCurrentRide = () => { LocalPlayer.currentRide = null; document.getElementById('dismount-btn').style.display = 'none'; LocalPlayer.body.position.set(26, 1.5, 18); };
-    window.startAartiRitual = () => { speakHindi("Jai Maa Lakshmi. Jai Shri Ganesh."); LocalPlayer.coins += 25; document.getElementById('coin-count').innerText = LocalPlayer.coins; alert("Aarti Performed! Blessed with 25 Coins."); };
-    window.donateCoins = () => { if (LocalPlayer.coins >= 5) { LocalPlayer.coins -= 5; document.getElementById('coin-count').innerText = LocalPlayer.coins; speakHindi("Bhagwan tumhara bhala kare."); spawnSparks(new THREE.Vector3(5, 2, -20), 10, 0xffd700, 0.2); } else { alert("Not enough coins to donate."); } };
-    
-    window.startBalloonGame = () => { speakHindi("Aao bhaiya, nishana lagao!"); LocalPlayer.currentGame = 'balloons'; document.getElementById('crosshair').style.display = 'block'; document.getElementById('dismount-btn').innerText = "Exit Game"; document.getElementById('dismount-btn').style.display = 'block'; };
-
-    /* --- Physics Crackers --- */
-    const activeCrackers = []; const particles = [];
-    function spawnSparks(pos, count, color, speed) {
-      for (let i=0; i<count; i++) { const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 6), new THREE.MeshBasicMaterial({ color })); mesh.position.copy(pos); scene.add(mesh); particles.push({ mesh, vel: new THREE.Vector3((Math.random()-0.5)*speed, Math.random()*speed+0.1, (Math.random()-0.5)*speed), life: 50, gravity: 0.012 }); }
-    }
-    window.burnHere = (type) => {
-      const px = LocalPlayer.meshGroup.position.x + (Math.random()-0.5)*1.5; const pz = LocalPlayer.meshGroup.position.z + (Math.random()-0.5)*1.5;
-      if (type === 'rocket') { const cBody = new CANNON.Body({ mass: 0.4, shape: new CANNON.Cylinder(0.08,0.08,0.8,8), position: new CANNON.Vec3(px,0.5,pz) }); world.addBody(cBody); const rGroup = new THREE.Mesh(new THREE.CylinderGeometry(0.08,0.08,0.8), new THREE.MeshStandardMaterial({ color:0xdc2626 })); scene.add(rGroup); activeCrackers.push({ type: 'rocket', mesh: rGroup, cBody, fuel: 85, light: new THREE.PointLight(0xff7700, 2, 8) }); scene.add(activeCrackers[activeCrackers.length-1].light); }
-      else if (type === 'chakri') { const mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.35,0.08,16), new THREE.MeshStandardMaterial({ color: 0x10b981 })); mesh.position.set(px,0.05,pz); scene.add(mesh); activeCrackers.push({ type: 'chakri', mesh, life: 140, angle: 0 }); }
-      else if (type === 'anar') { const mesh = new THREE.Mesh(new THREE.ConeGeometry(0.3,0.6,12), new THREE.MeshStandardMaterial({ color: 0xb45309 })); mesh.position.set(px,0.3,pz); scene.add(mesh); activeCrackers.push({ type: 'anar', mesh, life: 120 }); }
-    };
-    window.throwBomb = () => {
-      const forward = new THREE.Vector3(-Math.sin(CameraOrbit.theta), 0, -Math.cos(CameraOrbit.theta)).normalize();
-      const origin = LocalPlayer.meshGroup.position;
-      const bMesh = new THREE.Mesh(new THREE.SphereGeometry(0.22,12,12), new THREE.MeshStandardMaterial({ color:0x15803d })); bMesh.position.copy(origin); scene.add(bMesh);
-      const cBody = new CANNON.Body({ mass: 1.2, shape: new CANNON.Sphere(0.22), position: new CANNON.Vec3(origin.x, origin.y+1.5, origin.z) });
-      cBody.velocity.set(forward.x*12+(Math.random()-0.5)*2, 6.5, forward.z*12+(Math.random()-0.5)*2); world.addBody(cBody);
-      activeCrackers.push({ type: 'bomb', mesh: bMesh, cBody: cBody, fuse: 70 });
-    };
-
-    function updateCrackerPhysics() {
-      for (let i = activeCrackers.length - 1; i >= 0; i--) {
-        const c = activeCrackers[i];
-        if (c.type === 'rocket') {
-          if (c.fuel > 0) { c.cBody.applyForce(new CANNON.Vec3((Math.random()-0.5)*1.5, 14, (Math.random()-0.5)*1.5), c.cBody.position); c.fuel--; spawnSparks(c.cBody.position, 4, 0xff7700, 0.1); c.light.position.copy(c.cBody.position); }
-          else { spawnSparks(c.cBody.position, 140, 0xff2244, 0.85); world.remove(c.cBody); scene.remove(c.mesh); scene.remove(c.light); activeCrackers.splice(i, 1); }
-          c.mesh.position.copy(c.cBody.position);
-        } else if (c.type === 'chakri') { c.angle += 0.45; c.mesh.rotation.y = c.angle; c.life--; spawnSparks(new THREE.Vector3(c.mesh.position.x+Math.cos(c.angle)*0.35,0.08,c.mesh.position.z+Math.sin(c.angle)*0.35), 6, 0x10b981, 0.35); if (c.life <= 0) { scene.remove(c.mesh); activeCrackers.splice(i, 1); }
-        } else if (c.type === 'anar') { c.life--; spawnSparks(new THREE.Vector3(c.mesh.position.x, c.mesh.position.y+0.3, c.mesh.position.z), 6, 0xffd700, 0.3); if (c.life <= 0) { scene.remove(c.mesh); activeCrackers.splice(i, 1); }
-        } else if (c.type === 'bomb') { c.fuse--; c.mesh.position.copy(c.cBody.position); spawnSparks(c.mesh.position, 2, 0xffea00, 0.05); if (c.fuse <= 0) { spawnSparks(c.cBody.position, 160, 0xff3b30, 0.9); world.remove(c.cBody); scene.remove(c.mesh); activeCrackers.splice(i, 1); } }
-      }
-      for (let i = particles.length - 1; i >= 0; i--) { const p = particles[i]; p.mesh.position.add(p.vel); p.vel.y -= p.gravity; p.life--; if (p.life<=0){ scene.remove(p.mesh); particles.splice(i,1); } }
-    }
-
-    /* =========================================================================
-       10. INPUT & INIT
-       ========================================================================= */
-    const keys = {};
-    window.addEventListener('keydown', e => { keys[e.key.toLowerCase()] = true; if(e.key.toLowerCase()==='e' && activeNearSpot) activeNearSpot.action(); });
-    window.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
-    let activeNearSpot = null;
-
-    window.joinMela = function() {
-      document.getElementById('username-input').blur(); 
-      LocalPlayer.name = document.getElementById('username-input').value.trim() || ("Player" + Math.floor(Math.random() * 900 + 100));
-      document.getElementById('display-name').innerText = LocalPlayer.name;
-      document.getElementById('spawn-screen').style.display = 'none'; document.getElementById('cracker-action-bar').style.display = 'flex';
-
-      try {
-        const audioMela = document.getElementById('audio-mela'); audioMela.volume = 0.3;
-        const audioAarti = document.getElementById('audio-aarti'); audioAarti.volume = 0.0;
-        audioMela.play().catch(e=>{}); audioAarti.play().catch(e=>{});
-      } catch(err) {}
-
-      const av = buildArticulatedAvatar(LocalPlayer.name); 
-      LocalPlayer.meshGroup = av.group; LocalPlayer.limbs = av.limbs; scene.add(LocalPlayer.meshGroup);
-
-      LocalPlayer.body = new CANNON.Body({ mass: 15, shape: new CANNON.Sphere(0.5), position: new CANNON.Vec3(0, 1.5, 8), material: physMat, fixedRotation: true });
-      LocalPlayer.body.linearDamping = 0.9; world.addBody(LocalPlayer.body);
-    };
-
-    /* =========================================================================
-       11. MAIN ANIMATION LOOP (3RD PERSON CAMERA & SPRINT)
-       ========================================================================= */
-    const clock = new THREE.Clock();
-    function animate() {
-      requestAnimationFrame(animate);
-      world.step(1 / 60, Math.min(clock.getDelta(), 0.1), 3);
-      wheelRotator.rotation.z += 0.008; ferrisGondolas.forEach(g => { g.group.rotation.z = -wheelRotator.rotation.z; });
-
-      if (LocalPlayer.body && LocalPlayer.meshGroup) {
-        if (LocalPlayer.currentRide === 'ferris') {
-          const tGondola = ferrisGondolas[0].group; const wPos = new THREE.Vector3(); tGondola.getWorldPosition(wPos);
-          LocalPlayer.body.position.copy(wPos); LocalPlayer.body.position.y += 0.5; LocalPlayer.meshGroup.position.copy(wPos); LocalPlayer.meshGroup.position.y -= 0.4; LocalPlayer.meshGroup.rotation.y = 0;
-        } else if (LocalPlayer.currentGame !== 'balloons') {
-          
-          // 3rd Person Relative Movement
-          let inputX = 0; let inputZ = 0;
-          if (keys['w'] || keys['arrowup']) inputZ -= 1; if (keys['s'] || keys['arrowdown']) inputZ += 1;
-          if (keys['a'] || keys['arrowleft']) inputX -= 1; if (keys['d'] || keys['arrowright']) inputX += 1;
-
-          // SPRINT LOGIC (Shift Key)
-          let speed = keys['shift'] ? 14.0 : 7.5;
-
-          if (Math.hypot(inputX, inputZ) > 0.1) {
-            LocalPlayer.body.wakeUp(); 
-            const forward = new THREE.Vector3(-Math.sin(CameraOrbit.theta), 0, -Math.cos(CameraOrbit.theta)).normalize();
-            const right = new THREE.Vector3(Math.cos(CameraOrbit.theta), 0, -Math.sin(CameraOrbit.theta)).normalize();
-            const moveVec = new THREE.Vector3().addScaledVector(forward, -inputZ).addScaledVector(right, inputX).normalize();
-            
-            LocalPlayer.body.velocity.x = moveVec.x * speed; LocalPlayer.body.velocity.z = moveVec.z * speed;
-            LocalPlayer.meshGroup.rotation.y = THREE.MathUtils.lerp(LocalPlayer.meshGroup.rotation.y, Math.atan2(moveVec.x, moveVec.z), 0.3);
-
-            // Faster animation if sprinting
-            LocalPlayer.walkCycle += keys['shift'] ? 0.6 : 0.4;
-            const legSwing = Math.sin(LocalPlayer.walkCycle) * 0.7;
-            LocalPlayer.limbs.legL.rotation.x = legSwing; LocalPlayer.limbs.legR.rotation.x = -legSwing;
-            LocalPlayer.limbs.armL.rotation.x = -legSwing * 0.8; LocalPlayer.limbs.armR.rotation.x = legSwing * 0.8;
-            LocalPlayer.limbs.torsoPivot.position.y = 1.45 + Math.abs(Math.sin(LocalPlayer.walkCycle * 2)) * 0.08;
-            LocalPlayer.limbs.torsoPivot.rotation.x = keys['shift'] ? 0.25 : 0.15; // Lean more when running
-          } else {
-            LocalPlayer.limbs.legL.rotation.x *= 0.8; LocalPlayer.limbs.legR.rotation.x *= 0.8;
-            LocalPlayer.limbs.armL.rotation.x *= 0.8; LocalPlayer.limbs.armR.rotation.x *= 0.8;
-            LocalPlayer.limbs.torsoPivot.rotation.x *= 0.8; LocalPlayer.limbs.torsoPivot.position.y = 1.45;
-          }
-
-          LocalPlayer.meshGroup.position.copy(LocalPlayer.body.position); LocalPlayer.meshGroup.position.y -= 0.5; 
-
-          let near = null; HOTSPOTS.forEach(h => { if (LocalPlayer.meshGroup.position.distanceTo(new THREE.Vector3(...h.pos)) <= h.range) near = h; });
-          const prompt = document.getElementById('interaction-prompt');
-          if (near) { activeNearSpot = near; prompt.style.display = 'block'; prompt.innerText = `Press [E] for ${near.name}`; }
-          else { activeNearSpot = null; prompt.style.display = 'none'; }
-          
-          const distToTemple = LocalPlayer.meshGroup.position.distanceTo(templeGroup.position);
-          document.getElementById('audio-aarti').volume = Math.max(0, 1 - (distToTemple / 30)) * 0.8;
-        }
-
-        // 3RD PERSON CAMERA FOLLOW (Orbit Angle)
-        const camX = LocalPlayer.meshGroup.position.x + CameraOrbit.radius * Math.sin(CameraOrbit.phi) * Math.sin(CameraOrbit.theta);
-        const camY = LocalPlayer.meshGroup.position.y + CameraOrbit.radius * Math.cos(CameraOrbit.phi);
-        const camZ = LocalPlayer.meshGroup.position.z + CameraOrbit.radius * Math.sin(CameraOrbit.phi) * Math.cos(CameraOrbit.theta);
-        camera.position.set(camX, camY, camZ); camera.lookAt(LocalPlayer.meshGroup.position.x, LocalPlayer.meshGroup.position.y + 1.0, LocalPlayer.meshGroup.position.z);
-      }
-      updateCrackerPhysics(); composer.render();
-    }
-    animate();
-    window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); composer.setSize(window.innerWidth, window.innerHeight); });
-  </script>
+render();
+</script>
 </body>
 </html>
