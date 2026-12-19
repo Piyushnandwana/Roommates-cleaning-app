@@ -147,6 +147,17 @@
     </div>
 
     <div class="card">
+      <h3 style="font-size: 15px; margin-bottom: 6px;">🏖 Vacation Mode</h3>
+      <p class="muted" style="line-height:1.5;">Going away? Set your dates. Your turns in that window move to the others evenly, and you take their later turns after you return, so totals stay equal.</p>
+      <div id="vacation-status"></div>
+      <div class="btn-row">
+        <input id="vac-from" type="date" style="flex:1; min-height:44px; border-radius:11px; border:1px solid var(--border); background:var(--card2); color:var(--text); padding:0 10px;" />
+        <input id="vac-to" type="date" style="flex:1; min-height:44px; border-radius:11px; border:1px solid var(--border); background:var(--card2); color:var(--text); padding:0 10px;" />
+      </div>
+      <div class="btn-row"><button class="btn btn-primary" onclick="setVacation()">Set My Vacation</button></div>
+    </div>
+
+    <div class="card">
       <h3 style="font-size: 15px; margin-bottom: 6px;">Trash Alarms & Weekly Report</h3>
       <p class="muted" style="line-height:1.5;">Enable alarms on your phone for trash reminders at 6, 7 and 9 PM on your trash days. Manager gets a 10 PM alert if it is still not done. Install the app to your home screen first for alarms to work.</p>
       <div class="btn-row">
@@ -848,7 +859,9 @@ function generateNextCycle(force) {
     const dow = d.getDay(); // 0 Sun 1 Mon 2 Tue 4 Thu 5 Fri 6 Sat
     const iso = d.toISOString().slice(0, 10);
     const mk = (type, chore, pts, checklist) => {
-      const assignee = type === 'waste' ? wastePerson : deepPerson;
+      let assignee = type === 'waste' ? wastePerson : deepPerson;
+      let guard = 0;
+      while (onVacation(assignee, iso) && guard < 5) { assignee = nextInRotation(assignee); guard++; }
       state.turns.push({ id: 't' + Date.now() + '-' + i + '-' + chore.slice(0,3), type, chore, date: iso, assignee, pts, status: 'scheduled', note: 'Auto-scheduled', checklist });
       if (type === 'waste') wastePerson = nextInRotation(wastePerson); else deepPerson = nextInRotation(deepPerson);
     };
@@ -864,6 +877,41 @@ function generateNextCycle(force) {
   saveState(); render();
   toast('Next cycle scheduled, equal rotation.');
   return true;
+}
+
+
+// --- VACATION MODE ---
+function onVacation(name, dateIso) {
+  const m = state.members.find(x => x.name === name);
+  return !!(m && m.vacation && dateIso >= m.vacation.from && dateIso <= m.vacation.to);
+}
+function setVacation() {
+  const from = document.getElementById('vac-from').value;
+  const to = document.getElementById('vac-to').value;
+  if (!from || !to || to < from) return toast('Pick valid vacation dates.');
+  const me = state.currentUser;
+  const m = state.members.find(x => x.name === me);
+  m.vacation = { from, to };
+  let moved = 0;
+  const affected = state.turns.filter(t => t.assignee === me && (t.status === 'due' || t.status === 'scheduled') && t.date >= from && t.date <= to);
+  affected.forEach((t, i) => {
+    const candidates = ROTATION.filter(n => n !== me && !onVacation(n, t.date));
+    const cover = candidates[i % candidates.length];
+    t.assignee = cover;
+    t.note = `Covering for ${me} (vacation)`;
+    moved++;
+    // Makeup: vacationer takes coverer's first same-type turn after vacation, keeping totals equal
+    const makeup = state.turns.find(x => x.assignee === cover && x.type === t.type && x.date > to && (x.status === 'due' || x.status === 'scheduled') && !x.note.includes('makeup'));
+    if (makeup) { makeup.assignee = me; makeup.note = `Vacation makeup for ${cover}`; }
+  });
+  audit(`${me} set vacation ${from} to ${to}, ${moved} turns covered with makeups after return`);
+  saveState(); render();
+  toast(moved ? `Vacation set. ${moved} turns covered, makeups scheduled after you return.` : 'Vacation set. No turns in those dates.');
+}
+function clearVacation(name) {
+  if (name !== state.currentUser && !managerOnly()) return;
+  const m = state.members.find(x => x.name === name);
+  if (m) { m.vacation = null; audit(`${name} vacation cleared`); saveState(); render(); }
 }
 
 // --- WEEKLY REPORT ---
@@ -1074,6 +1122,13 @@ function render() {
     </div>
   `).join('');
 
+  const vs = document.getElementById('vacation-status');
+  if (vs) {
+    const away = state.members.filter(m => m.vacation);
+    vs.innerHTML = away.length
+      ? away.map(m => `<div class="turn-item"><span>🏖 <strong>${m.name}</strong> away ${m.vacation.from} to ${m.vacation.to}</span>${(m.name === me || isManager()) ? `<button class="btn btn-ghost btn-sm" onclick="clearVacation('${m.name}')">Clear</button>` : ''}</div>`).join('')
+      : '<p class="muted">Nobody on vacation right now.</p>';
+  }
   const wr = document.getElementById('weekly-report');
   if (wr) wr.textContent = weeklyReportText().replace(/\*/g, '');
 
