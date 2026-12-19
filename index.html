@@ -92,7 +92,7 @@
     <!-- FAIRNESS SCOREBOARD -->
     <div class="card">
       <div style="display:flex; justify-content:space-between; align-items:center;">
-        <h3 style="font-size: 15px;">This Month's Effort Points</h3>
+        <h3 style="font-size: 15px;">Effort Points Earned</h3>
         <span class="muted" id="ui-spread">40 pts ÷ 5 = 8 each</span>
       </div>
       <div id="fairness-bars"></div>
@@ -172,7 +172,7 @@
 <div id="toast" class="toast hidden"></div>
 
 <script>
-const STORAGE_KEY = 'fair_turns_5roomies_v3';
+const STORAGE_KEY = 'fair_turns_5roomies_v4';
 
 const DEFAULT_DATA = {
   currentUser: 'Piyush',
@@ -185,8 +185,8 @@ const DEFAULT_DATA = {
     { name: 'Prateek', role: 'Member', debt: 0, flagged: false }
   ],
   turns: [
-    { id: 't1', type: 'waste', chore: 'Recycle Run (Sun)', date: '2026-12-06', assignee: 'Mamta', pts: 1, status: 'done', note: 'Threw recycle (week 1 of 2)' },
-    { id: 't2', type: 'waste', chore: 'Recycle Run (Sun)', date: '2026-12-13', assignee: 'Mamta', pts: 1, status: 'done', note: 'Threw recycle (week 2 of 2), cleaning break after this' },
+    { id: 't1', type: 'waste', chore: 'Recycle Run (Sun)', date: '2026-12-06', assignee: 'Mamta', pts: 0, status: 'done', note: 'Threw recycle (week 1 of 2)' },
+    { id: 't2', type: 'waste', chore: 'Recycle Run (Sun)', date: '2026-12-13', assignee: 'Mamta', pts: 0, status: 'done', note: 'Threw recycle (week 2 of 2), cleaning break after this' },
     { id: 't3', type: 'waste', chore: 'Trash Run (Fri)', date: '2026-12-18', assignee: 'Piyush', pts: 1, status: 'due', note: 'If not full, take Recycle instead' },
     { id: 't4', type: 'deep', chore: 'Kitchen Clean', date: '2026-12-19', assignee: 'Revanth', pts: 3, status: 'due',
       checklist: [
@@ -711,7 +711,7 @@ function render() {
   // Fairness bars
   const totals = state.members.map(m => ({
     ...m,
-    pts: state.turns.filter(t => t.assignee === m.name && t.status !== 'covered_early').reduce((s, t) => s + t.pts, 0)
+    pts: state.turns.filter(t => t.assignee === m.name && t.status === 'done').reduce((s, t) => s + t.pts, 0)
   }));
   const maxPts = Math.max(1, ...totals.map(t => t.pts));
   const minPts = Math.min(...totals.map(t => t.pts));
@@ -773,7 +773,7 @@ function render() {
 // --- SUPABASE SYNC (shared house state across phones) ---
 const SUPABASE_URL = 'https://aehdsjfnmcsghthorcog.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_CJcE1pEGmlDKUprK0-09mQ_Aw65iLVA';
-const HOUSE_ID = 'roommates-jc-fair-turns';
+const HOUSE_ID = 'roommates-jc-fair-turns-v2';
 let lastSyncAt = null;
 let pushTimer = null;
 let syncReady = false;
