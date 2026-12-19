@@ -531,8 +531,10 @@ function managerReassign(turnId) {
   if (!name || !state.members.some(m => m.name === name)) return toast('Name not in the house list.');
   audit(`Manager reassigned ${t.chore} ${t.date} from ${t.assignee} to ${name}`);
   t.assignee = name;
-  t.note = 'Reassigned by Manager';
+  t.note = '';
+  if (t.status === 'covered_early') t.status = 'scheduled';
   saveState(); render();
+  toast(`${t.chore} on ${t.date} now shows ${name}.`);
 }
 function managerDeleteTurn(turnId) {
   if (!managerOnly()) return;
