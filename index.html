@@ -1177,23 +1177,18 @@ async function saveSetupPopup() {
   const raw = (document.getElementById('setup-phone').value || '').replace(/\D/g, '');
   if (raw.length < 10) return toast('Please enter your full WhatsApp number.');
   const last4 = raw.slice(-4);
-  const code = String(Math.floor(1000 + Math.random() * 9000));
   if (!state.avatars) state.avatars = {};
   state.avatars[me] = setupAvatarPick || avatarIdFor(me);
   if (!state.whatsappSetup) state.whatsappSetup = {};
-  state.whatsappSetup[me] = { last4, codeHash: await sha256Text(me + ':' + code + ':' + last4), status: 'pending', updatedAt: new Date().toISOString() };
-  audit(`${me} chose avatar and started WhatsApp setup`);
+  state.whatsappSetup[me] = { last4, status: 'pending', updatedAt: new Date().toISOString() };
+  audit(`${me} chose avatar and saved WhatsApp number ending ${last4}`);
   saveState(); render();
   localStorage.setItem('fair_setup_v2_' + me, 'done');
-  const msg = `Alon, I am ${me}, code ${code}`;
   document.getElementById('setup-code-area').innerHTML = `
-    <p style="margin-top:12px; line-height:1.5;"><strong>Last step:</strong> copy this message and send it once in the <strong>138 Romaine Ave</strong> WhatsApp group. Alon will reply and link your number to ${me}.</p>
-    <div class="code-box">${msg}</div>
-    <div class="btn-row">
-      <button class="btn btn-primary" style="flex:1;" onclick="copySetupMessage('${msg}')">Copy Message</button>
-      <button class="btn btn-ghost" style="flex:1;" onclick="closeModal()">Done</button>
-    </div>`;
-  toast('Setup saved. Send the code message in the group once.');
+    <p style="margin-top:12px; line-height:1.5;"><strong>Saved.</strong> Alon will link your number automatically within about a minute. No need to send any message in WhatsApp for setup.</p>
+    <p class="muted" style="margin-top:6px; line-height:1.5;">On your turn day, just type <strong>done</strong> or <strong>I cleaned</strong> in the house group and your turn will mark Done in the app.</p>
+    <div class="btn-row"><button class="btn btn-primary" onclick="closeModal()">Done</button></div>`;
+  toast('Setup saved. Alon will link your number automatically.');
   celebrate();
 }
 function copySetupMessage(msg) {
@@ -1426,7 +1421,7 @@ function render() {
   // Roster
   document.getElementById('roster-list').innerHTML = state.members.map(m => `
     <div class="turn-item">
-      <span style="display:flex; align-items:center; gap:8px;">${avatarImg(m.name)}<span><strong>${m.name}</strong> <span class="muted">(${m.role})</span><br/><span class="muted">${(state.whatsappSetup && state.whatsappSetup[m.name] && state.whatsappSetup[m.name].status === 'registered') ? 'WhatsApp linked ✓' : (state.whatsappSetup && state.whatsappSetup[m.name]) ? 'WhatsApp code pending' : 'WhatsApp not linked'} • ${(state.pushSubs && state.pushSubs[m.name]) ? 'Notifications on ✓' : 'Notifications off'}</span></span></span>
+      <span style="display:flex; align-items:center; gap:8px;">${avatarImg(m.name)}<span><strong>${m.name}</strong> <span class="muted">(${m.role})</span><br/><span class="muted">${(state.whatsappSetup && state.whatsappSetup[m.name] && state.whatsappSetup[m.name].status === 'registered') ? 'WhatsApp linked ✓' : (state.whatsappSetup && state.whatsappSetup[m.name]) ? 'WhatsApp linking' : 'WhatsApp not linked'} • ${(state.pushSubs && state.pushSubs[m.name]) ? 'Notifications on ✓' : 'Notifications off'}</span></span></span>
       <span style="display:flex; gap:6px; align-items:center;">
         ${isManager() ? `<button class="btn btn-ghost btn-sm" onclick="managerResetPin('${m.name}')">Reset PIN</button><button class="btn btn-ghost btn-sm" onclick="managerAdjustDebt('${m.name}', -1)">−</button><button class="btn btn-ghost btn-sm" onclick="managerAdjustDebt('${m.name}', 1)">+</button>` : ''}
         <span class="badge ${m.debt ? 'badge-red' : 'badge-ok'}">${m.debt ? m.debt + ' Debt (2x next wk)' : 'Even'}</span>
